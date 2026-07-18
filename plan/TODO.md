@@ -22,6 +22,8 @@
       escape bail 1e10
 - [x] Black circle at origin: iteration cap 1024 (per-pixel adaptive via early exit),
       overflow-safe cdiv/cabs/clog/csqrt, derivative guard 1e-16
+- [x] Relative convergence tolerance (fixes sin(z)+z²+a black areas), escape bail
+      1e12 + NaN break (origin black core shrunk 10×)
 
 ## In progress
 

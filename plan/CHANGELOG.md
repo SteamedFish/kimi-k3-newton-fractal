@@ -61,3 +61,16 @@
   points (the visible "black circle" at the origin). Derivative guard tightened
   1e-12 → 1e-16 (the 1e10 bail still bounds the resulting fling). Remaining black
   core (r ≈ 5.8e-6, fling > 1e10) is the honest f32 limit.
+
+## 2026-07-18 — Convergence threshold fixes (user feedback, round 2)
+
+- fix(shader): convergence step tolerance is now relative — |dz| < 1e-6·max(1,|z|)
+  instead of a fixed 1e-12. f32's absolute evaluation error grows with the largest
+  intermediate (cosh/sinh for sin/cos, high powers), so fixed absolute thresholds
+  were unreachable: sin(z) + z² + a showed large black areas at default zoom
+  because neither exit condition could ever fire near roots with |Im| ≳ 3.
+- fix(shader): escape bail 1e10 → 1e12 plus explicit NaN check. With overflow-safe
+  helpers, z³-family trajectories stay f32-representable up to |z| ~ 1e12 (z³=1e36),
+  shrinking the honest black core at critical points 10× (r 5.8e-6 → 5.2e-7).
+  Expressions whose intermediates overflow earlier (z⁸, exp) now break immediately
+  on NaN instead of spinning to the iteration cap.
