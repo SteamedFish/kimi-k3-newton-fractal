@@ -17,8 +17,24 @@ const GRID_COLOR = 'rgba(255,255,255,0.07)';
 const BORDER_COLOR = 'rgba(255,255,255,0.2)';
 const AXIS_COLOR = 'rgba(255,255,255,0.35)';
 const LABEL_COLOR = 'rgba(255,255,255,0.55)';
+const LABEL_HALO = 'rgba(0,0,0,0.65)';
 const LABEL_FONT = '11px system-ui, sans-serif';
 const TARGET_SPACING_PX = 80;
+
+// Dark halo behind label text keeps ticks readable on bright basins.
+function drawLabel(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+): void {
+  ctx.strokeStyle = LABEL_HALO;
+  ctx.lineWidth = 3;
+  ctx.lineJoin = 'round';
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = LABEL_COLOR;
+  ctx.fillText(text, x, y);
+}
 
 // 1/2/5-series step whose on-screen spacing lands in [80, 160] CSS px.
 function niceStep(scale: number): number {
@@ -115,16 +131,15 @@ export function drawOverlay(
       ctx.lineTo(5, py);
     }
     ctx.stroke();
-    ctx.fillStyle = LABEL_COLOR;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'bottom';
     for (const x of tickXs) {
-      ctx.fillText(formatTick(x, step), toPxX(x), cssH - 7);
+      drawLabel(ctx, formatTick(x, step), toPxX(x), cssH - 7);
     }
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     for (const y of tickYs) {
-      ctx.fillText(formatTick(y, step), 7, toPxY(y));
+      drawLabel(ctx, formatTick(y, step), 7, toPxY(y));
     }
   }
 
@@ -135,7 +150,6 @@ export function drawOverlay(
     const xAxisVisible = py0 >= 0 && py0 <= cssH;
     if (xAxisVisible || yAxisVisible) {
       ctx.strokeStyle = AXIS_COLOR;
-      ctx.fillStyle = LABEL_COLOR;
       ctx.beginPath();
       if (yAxisVisible) {
         ctx.moveTo(px0, 0);
@@ -161,7 +175,7 @@ export function drawOverlay(
         ctx.textBaseline = 'middle';
         for (const y of tickYs) {
           if (xAxisVisible && Math.abs(y) < step * eps) continue;
-          ctx.fillText(formatTick(y, step), px0 + 5, toPxY(y));
+          drawLabel(ctx, formatTick(y, step), px0 + 5, toPxY(y));
         }
       }
       if (xAxisVisible) {
@@ -169,7 +183,7 @@ export function drawOverlay(
         ctx.textBaseline = 'top';
         for (const x of tickXs) {
           if (yAxisVisible && Math.abs(x) < step * eps) continue;
-          ctx.fillText(formatTick(x, step), toPxX(x), py0 + 5);
+          drawLabel(ctx, formatTick(x, step), toPxX(x), py0 + 5);
         }
       }
     }

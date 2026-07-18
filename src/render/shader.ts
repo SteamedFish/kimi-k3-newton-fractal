@@ -120,6 +120,9 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let dz = cdiv(fz, dfz);
     z = z - dz;
     iter = iter + 1u;
+    if (cabs(z) > 1e6) {
+      break;
+    }
     if (cabs(dz) < 1e-12) {
       converged = true;
       break;
