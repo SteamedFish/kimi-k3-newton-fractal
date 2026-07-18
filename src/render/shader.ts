@@ -150,33 +150,18 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
   var t = 0.0;
   var shade = 1.0;
   var black = false;
-  if (numRoots == 0u) {
-    t = f32(iter) / f32(maxIter);
-  } else if (converged) {
-    var best = 1e30;
-    var bestRp = vec2<f32>(0.0, 0.0);
-    for (var k = 0u; k < numRoots; k = k + 1u) {
-      let rv = u.roots[k >> 1u];
-      let rp = select(rv.xy, rv.zw, (k & 1u) == 1u);
-      let d = distance(z, rp);
-      if (d < best) {
-        best = d;
-        bestRp = rp;
-      }
-    }
-    if (best < 1e-3) {
-      // Color is derived from the root's argument (angle), not its index in the
-      // found-set, so basin colors stay stable as the view pans/zooms and the
-      // discovered root subset changes.
-      if (abs(bestRp.x) < 1e-20 && abs(bestRp.y) < 1e-20) {
-        t = 0.5;
-      } else {
-        t = (atan2(bestRp.y, bestRp.x) + NF_PI) / (2.0 * NF_PI);
-      }
-      shade = 1.0 - 0.8 * pow(f32(iter) / f32(maxIter), 0.6);
+  if (converged) {
+    // Color by the argument of the converged point itself (which approximates a
+    // root): stable under pan/zoom, and works even when the converged-to root is
+    // not among the CPU-tracked roots (a zoomed-out view can contain more roots
+    // than the root slot budget; nearest-tracked-root matching painted those
+    // basins black).
+    if (abs(z.x) < 1e-20 && abs(z.y) < 1e-20) {
+      t = 0.5;
     } else {
-      black = true;
+      t = (atan2(z.y, z.x) + NF_PI) / (2.0 * NF_PI);
     }
+    shade = 1.0 - 0.8 * pow(f32(iter) / f32(maxIter), 0.6);
   } else {
     black = true;
   }
