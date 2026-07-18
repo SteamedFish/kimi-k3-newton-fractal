@@ -8,7 +8,7 @@ import type { ViewState } from './view';
 import { findRoots } from './roots';
 import { initPanel } from './ui/panel';
 
-const MAX_ITER = 160;
+const MAX_ITER = 1024;
 const VIEW_ROOTS_DELAY = 400;
 const SLIDER_ROOTS_DELAY = 250;
 
