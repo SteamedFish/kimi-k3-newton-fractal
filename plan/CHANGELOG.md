@@ -48,3 +48,16 @@
   converging fling trajectories near critical points, while 1e10 still blocks f32
   overflow (z³ overflows at ~7e12) so NaN pixels render honest black instead of a
   misleading basin color.
+
+## 2026-07-18 — Black-circle-at-origin fixes (user feedback)
+
+- feat(main): iteration cap 160 → 1024 with per-pixel early exit — pixels that need
+  more iterations simply get them (effective per-pixel adaptive depth); easy pixels
+  are unaffected because they exit early.
+- fix(shader): overflow-safe complex helpers — cdiv now scales by |b| before
+  multiplying (the |a||b| intermediate overflowed at |z| ≳ 4.2e7), cabs/clog/csqrt
+  use max-scaled hypot (length() squares internally, overflowing at |a| ≳ 1.8e19).
+  These two overflows turned every pixel with |z₀| ≲ 1.3e-5 black around critical
+  points (the visible "black circle" at the origin). Derivative guard tightened
+  1e-12 → 1e-16 (the 1e10 bail still bounds the resulting fling). Remaining black
+  core (r ≈ 5.8e-6, fling > 1e10) is the honest f32 limit.

@@ -9,9 +9,9 @@ with smooth zooming, live parameter sliders, axis overlays, and switchable color
 ## Features
 
 - **WebGPU-accelerated rendering** — per-pixel Newton iteration in a fragment shader with
-  early-exit convergence checks, always at full iteration depth (no quality drop while
-  interacting). A friendly fallback message appears when WebGPU is unavailable or the
-  frame rate is too low.
+  early-exit convergence checks, always at full iteration depth (up to 1024 iterations
+  per pixel, no quality drop while interacting). A friendly fallback message appears
+  when WebGPU is unavailable or the frame rate is too low.
 - **Free-form expressions** — hand-written parser with symbolic differentiation; nothing is
   applied until you press **应用 (Apply)**. Invalid input produces precise, position-aware
   error messages and never disturbs the current render.

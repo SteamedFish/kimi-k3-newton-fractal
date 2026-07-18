@@ -20,6 +20,8 @@
 - [x] Fixes from user feedback: full-depth rendering during interaction (no adaptive
       quality drop), argument-based stable basin colors, zoom floor 1e-7,
       escape bail 1e10
+- [x] Black circle at origin: iteration cap 1024 (per-pixel adaptive via early exit),
+      overflow-safe cdiv/cabs/clog/csqrt, derivative guard 1e-16
 
 ## In progress
 
