@@ -29,7 +29,9 @@ with smooth zooming, live parameter sliders, axis overlays, and switchable color
   float32 precision. Zoom is capped at 1e-7 units/pixel — below that, adjacent pixels
   quantize to the same float32 coordinate and the image degrades into blocky patches.
   Basin colors are derived from each root's argument (angle), so they stay stable as
-  you pan and zoom.
+  you pan and zoom. For `exp`-family expressions the far-left half-plane is honestly
+  black: Newton flings those points to ~2e^|x| and the next `exp` overflows any float
+  (f32 at x ≲ −3.8, f64 at x ≲ −6.5) — reference renderings show the same black region.
 - **10+ color palettes** — Viridis, Plasma, Magma, Inferno, Cividis, Turbo, Rainbow, Jet,
   Coolwarm, Spectral.
 - **Floating settings panel** — draggable anywhere, collapsible, and its opacity is adjustable.

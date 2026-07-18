@@ -87,3 +87,12 @@
   fallback is gone. u.roots/numRoots are now unused in the shader.
 - Rare NaN speckle (near-critical fling -> cosh overflow, f32-uncomputable)
   intentionally remains honest black.
+
+## 2026-07-18 — exp(z)-2 far-left black confirmed honest (user feedback)
+
+- Investigated 'exp(z) - 2 black when zoom to -50 - 50': f32-replication probe and
+  calibrated browser repro show the black boundary at x ≈ -3.8 matches the exact
+  point where the Newton fling (2e^|x|) makes the next exp overflow float32
+  (f64 survives only to x ≈ -6.5; exact arithmetic still needs >1024 steps for
+  x ≲ -6.2). Not a bug — no float can represent e^44000. Right side renders the
+  full striped exp fractal. Documented as known limitation in both READMEs.
