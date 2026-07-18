@@ -138,7 +138,7 @@ function recomputeRoots(): void {
     const h = gpuCanvas.clientHeight || window.innerHeight;
     const found = findRoots(fFn, dfFn, constValues, view, w, h, 16);
     if (found.length > 0) {
-      roots = found;
+      roots = found.map(([x, y]) => [x, Math.abs(y) < 1e-6 ? 0 : y]);
     }
   }
   flatRoots = [];
@@ -152,7 +152,8 @@ function updateRootColors(): void {
   if (n === 0 || PALETTES.length === 0) return;
   const { rgba } = getPalette(paletteId);
   for (let i = 0; i < n; i++) {
-    const t = n === 1 ? 0.5 : i / (n - 1);
+    const [rx, ry] = roots[i];
+    const t = rx === 0 && ry === 0 ? 0.5 : Math.atan2(ry, rx) / (2 * Math.PI) + 0.5;
     const idx = Math.min(255, Math.max(0, Math.round(t * 255))) * 4;
     rootColors.push(`rgb(${rgba[idx]}, ${rgba[idx + 1]}, ${rgba[idx + 2]})`);
   }

@@ -27,6 +27,7 @@
 export function buildShader(fExpr: string, dfExpr: string): string {
   return /* wgsl */ `
 fn cadd(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return a + b; }
+const NF_PI = 3.1415927;
 fn csub(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return a - b; }
 fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
@@ -136,20 +137,24 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     t = f32(iter) / f32(maxIter);
   } else if (converged) {
     var best = 1e30;
-    var bestIdx = 0u;
+    var bestRp = vec2<f32>(0.0, 0.0);
     for (var k = 0u; k < numRoots; k = k + 1u) {
       let rv = u.roots[k >> 1u];
       let rp = select(rv.xy, rv.zw, (k & 1u) == 1u);
       let d = distance(z, rp);
       if (d < best) {
         best = d;
-        bestIdx = k;
+        bestRp = rp;
       }
     }
     if (best < 1e-3) {
-      t = 0.5;
-      if (numRoots > 1u) {
-        t = f32(bestIdx) / f32(numRoots - 1u);
+      // Color is derived from the root's argument (angle), not its index in the
+      // found-set, so basin colors stay stable as the view pans/zooms and the
+      // discovered root subset changes.
+      if (abs(bestRp.x) < 1e-20 && abs(bestRp.y) < 1e-20) {
+        t = 0.5;
+      } else {
+        t = (atan2(bestRp.y, bestRp.x) + NF_PI) / (2.0 * NF_PI);
       }
       shade = 1.0 - 0.8 * pow(f32(iter) / f32(maxIter), 0.6);
     } else {
