@@ -9,9 +9,9 @@ with smooth zooming, live parameter sliders, axis overlays, and switchable color
 ## Features
 
 - **WebGPU-accelerated rendering** — per-pixel Newton iteration in a fragment shader with
-  early-exit convergence checks and adaptive iteration counts (fast preview while interacting,
-  high quality when idle). A friendly fallback message appears when WebGPU is unavailable or
-  the frame rate is too low.
+  early-exit convergence checks, always at full iteration depth (no quality drop while
+  interacting). A friendly fallback message appears when WebGPU is unavailable or the
+  frame rate is too low.
 - **Free-form expressions** — hand-written parser with symbolic differentiation; nothing is
   applied until you press **应用 (Apply)**. Invalid input produces precise, position-aware
   error messages and never disturbs the current render.
@@ -26,7 +26,10 @@ with smooth zooming, live parameter sliders, axis overlays, and switchable color
   steps and scientific notation at extreme scales.
 - **Deep, smooth zoom** — mouse wheel (centered on cursor), on-screen buttons, and drag pan;
   double-single (float32 pair) coordinate mapping keeps the view stable far beyond plain
-  float32 precision (scale range roughly 4 → 1e-13 per pixel).
+  float32 precision. Zoom is capped at 1e-7 units/pixel — below that, adjacent pixels
+  quantize to the same float32 coordinate and the image degrades into blocky patches.
+  Basin colors are derived from each root's argument (angle), so they stay stable as
+  you pan and zoom.
 - **10+ color palettes** — Viridis, Plasma, Magma, Inferno, Cividis, Turbo, Rainbow, Jet,
   Coolwarm, Spectral.
 - **Floating settings panel** — draggable anywhere, collapsible, and its opacity is adjustable.
@@ -73,9 +76,8 @@ Examples to try: `z^3 - 1` · `z^3 + a*z + 1` · `sin(z) + z` · `exp(z) - 2` ·
 - `src/roots.ts` — Newton root finding from a seed grid over the current view.
 - `src/view.ts` — view transform, wheel zoom, pan, float32 hi/lo split for deep zoom.
 
-Performance techniques (see `docs/research.md`): early-exit convergence, adaptive iteration
-counts (40 while interacting / 160 when idle), merged uniform buffer, double-single
-coordinate mapping, DPR capped at 2.
+Performance techniques (see `docs/research.md`): early-exit convergence, merged uniform
+buffer, double-single coordinate mapping, DPR capped at 2.
 
 ## Testing
 

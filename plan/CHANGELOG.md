@@ -31,3 +31,20 @@
 - fix(overlay): dark halo behind tick labels for readability on bright basins.
 - chore: inline SVG favicon (silences 404).
 - docs: READMEs now include the follow-up resume prompt verbatim.
+
+## 2026-07-18 — Interaction/rendering quality fixes (user feedback)
+
+- fix(main): always render at full 160-iteration depth — the adaptive 40/160 scheme
+  darkened the image and showed coarse non-converged patches during pan/zoom with a
+  visible pop on idle. Full-quality frames remove the flicker entirely.
+- fix(render,main): basin colors now derive from each root's argument (angle) instead
+  of its index in the view-dependent found-set — the same basin keeps the same color
+  while panning/zooming. Tiny |Im| snapped to 0 to avoid ±π branch-cut wobble.
+  For z^n − a style polynomials the n evenly-spaced root angles map to n evenly-spaced
+  palette positions.
+- fix(view): cap zoom depth at 1e-7 units/pixel (was 1e-13) — below that, adjacent
+  pixels quantize to the same float32 coordinate (blocky patches).
+- fix(shader): raise escape bail |z| > 1e6 → 1e10; 1e6 over-blackened legitimately
+  converging fling trajectories near critical points, while 1e10 still blocks f32
+  overflow (z³ overflows at ~7e12) so NaN pixels render honest black instead of a
+  misleading basin color.

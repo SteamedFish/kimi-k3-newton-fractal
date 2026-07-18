@@ -17,6 +17,9 @@
       palettes, wheel/button zoom to 1e-13 clamp, panel behaviors, fallback)
 - [x] Fixes from E2E: WGSL vec2 constant wrap, wheel zoom direction,
       f32 escape bail + root retention at extreme zoom, tick label contrast halo
+- [x] Fixes from user feedback: full-depth rendering during interaction (no adaptive
+      quality drop), argument-based stable basin colors, zoom floor 1e-7,
+      escape bail 1e10
 
 ## In progress
 
