@@ -12,10 +12,15 @@
       draggable/collapsible/opacity panel, toasts, WebGPU fallback, FPS watchdog
 - [x] GitHub Pages deployment workflow
 - [x] Bilingual READMEs + AGENTS.md
+- [x] Chrome DevTools end-to-end verification of all 15 requirement items
+      (render, apply flow, sliders, warnings, error paths, root/axis toggles,
+      palettes, wheel/button zoom to 1e-13 clamp, panel behaviors, fallback)
+- [x] Fixes from E2E: WGSL vec2 constant wrap, wheel zoom direction,
+      f32 escape bail + root retention at extreme zoom, tick label contrast halo
 
 ## In progress
 
-- [ ] Chrome DevTools end-to-end verification of all 15 requirement items
+- (none)
 
 ## Backlog / ideas
 

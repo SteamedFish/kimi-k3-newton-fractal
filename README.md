@@ -92,6 +92,11 @@ This project was generated with the **Kimi K3** model from the requirements in
 > `docs/requirements.md`. During development, if subagents are used, use only the "deep"
 > subagent (others are unavailable due to quota), e.g. for exploration tasks.
 
+Follow-up prompt (sent when development resumed after a quota pause, verbatim):
+
+> task was paused due to quota issues. now quota was reset, please continue.
+> remember to update all the prompt I sent, including this one, to the readme.
+
 Implementation, testing, and documentation were carried out by the AI agent following those
 requirements, including WebGPU rendering, expression parsing with symbolic differentiation,
 and the interactive UI described above.
