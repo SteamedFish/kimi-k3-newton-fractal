@@ -8,9 +8,7 @@ import type { ViewState } from './view';
 import { findRoots } from './roots';
 import { initPanel } from './ui/panel';
 
-const FAST_ITER = 40;
-const REFINE_ITER = 160;
-const REFINE_DELAY = 350;
+const MAX_ITER = 160;
 const VIEW_ROOTS_DELAY = 400;
 const SLIDER_ROOTS_DELAY = 250;
 
@@ -51,7 +49,6 @@ let roots: Array<[number, number]> = [];
 let flatRoots: number[] = [];
 let rootColors: string[] = [];
 
-let refineTimer = 0;
 let rootsTimer = 0;
 let applySeq = 0;
 
@@ -107,9 +104,7 @@ function renderFrame(maxIter: number, interaction = false): void {
 }
 
 function requestRender(interaction: boolean): void {
-  renderFrame(FAST_ITER, interaction);
-  window.clearTimeout(refineTimer);
-  refineTimer = window.setTimeout(() => renderFrame(REFINE_ITER), REFINE_DELAY);
+  renderFrame(MAX_ITER, interaction);
 }
 
 function scheduleRootsRecompute(delay: number): void {
