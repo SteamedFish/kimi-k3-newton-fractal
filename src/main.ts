@@ -138,14 +138,16 @@ function redrawOverlay(): void {
 /* ---------- 根求解 ---------- */
 
 function recomputeRoots(): void {
-  roots = [];
-  flatRoots = [];
   if (fFn && dfFn) {
     const w = gpuCanvas.clientWidth || window.innerWidth;
     const h = gpuCanvas.clientHeight || window.innerHeight;
-    roots = findRoots(fFn, dfFn, constValues, view, w, h, 16);
-    for (const [x, y] of roots) flatRoots.push(x, y);
+    const found = findRoots(fFn, dfFn, constValues, view, w, h, 16);
+    if (found.length > 0) {
+      roots = found;
+    }
   }
+  flatRoots = [];
+  for (const [x, y] of roots) flatRoots.push(x, y);
   updateRootColors();
 }
 
@@ -294,6 +296,7 @@ async function applyExpression(): Promise<void> {
     await renderer.setExpression(emitWGSL(result.ast), emitWGSL(result.derivative));
     if (seq !== applySeq) return;
   }
+  roots = [];
   recomputeRoots();
   requestRender(false);
 }
@@ -327,7 +330,7 @@ function wireEvents(): void {
       e.preventDefault();
       if (!renderer || !currentParse) return;
       const rect = gpuCanvas.getBoundingClientRect();
-      const factor = Math.pow(1.0015, -e.deltaY);
+      const factor = Math.pow(1.0015, e.deltaY);
       view = zoomAt(
         view,
         e.clientX - rect.left,
