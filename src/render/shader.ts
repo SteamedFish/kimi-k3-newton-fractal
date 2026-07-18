@@ -24,6 +24,146 @@
  * Newton loop: early exit when |f(z)| < 1e-6 or |dz| < 1e-12; division guarded
  * against near-zero derivative.
  */
-export function buildShader(_fExpr: string, _dfExpr: string): string {
-  throw new Error('not implemented');
+export function buildShader(fExpr: string, dfExpr: string): string {
+  return /* wgsl */ `
+fn cadd(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return a + b; }
+fn csub(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return a - b; }
+fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
+}
+fn cdiv(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
+  let d = b.x * b.x + b.y * b.y;
+  return vec2<f32>((a.x * b.x + a.y * b.y) / d, (a.y * b.x - a.x * b.y) / d);
+}
+fn cneg(a: vec2<f32>) -> vec2<f32> { return -a; }
+fn cconj(a: vec2<f32>) -> vec2<f32> { return vec2<f32>(a.x, -a.y); }
+fn cabs(a: vec2<f32>) -> f32 { return length(a); }
+fn carg(a: vec2<f32>) -> f32 { return atan2(a.y, a.x); }
+fn cexp(a: vec2<f32>) -> vec2<f32> {
+  let e = exp(a.x);
+  return vec2<f32>(e * cos(a.y), e * sin(a.y));
+}
+fn clog(a: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(0.5 * log(a.x * a.x + a.y * a.y), atan2(a.y, a.x));
+}
+fn csqrt(a: vec2<f32>) -> vec2<f32> {
+  let r = length(a);
+  let re = sqrt(max(0.0, 0.5 * (r + a.x)));
+  var im = sqrt(max(0.0, 0.5 * (r - a.x)));
+  if (a.y < 0.0) { im = -im; }
+  return vec2<f32>(re, im);
+}
+fn cpow(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return cexp(cmul(b, clog(a))); }
+fn csin(a: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(sin(a.x) * cosh(a.y), cos(a.x) * sinh(a.y));
+}
+fn ccos(a: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(cos(a.x) * cosh(a.y), -sin(a.x) * sinh(a.y));
+}
+fn ctan(a: vec2<f32>) -> vec2<f32> { return cdiv(csin(a), ccos(a)); }
+fn csinh(a: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(sinh(a.x) * cos(a.y), cosh(a.x) * sin(a.y));
+}
+fn ccosh(a: vec2<f32>) -> vec2<f32> {
+  return vec2<f32>(cosh(a.x) * cos(a.y), sinh(a.x) * sin(a.y));
+}
+fn ctanh(a: vec2<f32>) -> vec2<f32> { return cdiv(csinh(a), ccosh(a)); }
+
+struct U {
+  center: vec4<f32>,
+  params0: vec4<f32>,
+  consts: array<vec4<f32>, 4>,
+  roots: array<vec4<f32>, 8>,
+};
+
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var palTex: texture_2d<f32>;
+@group(0) @binding(2) var palSamp: sampler;
+
+@vertex
+fn vsMain(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4<f32> {
+  var pos = array<vec2<f32>, 3>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>(3.0, -1.0),
+    vec2<f32>(-1.0, 3.0)
+  );
+  return vec4<f32>(pos[vi], 0.0, 1.0);
+}
+
+@fragment
+fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+  // The uniform struct carries no framebuffer resolution, so the documented
+  // (px - 0.5 * res) centering is folded into u.center on the CPU in float64:
+  // u.center = splitHiLo(c - 0.5 * res * scalePerDevicePx) per axis, y sign-flipped.
+  // off = px * scalePerDevicePx below is algebraically identical to the
+  // documented mapping and preserves the double-single reconstruction order.
+  let off = fc.xy * u.params0.x;
+  let re = (u.center.x + off.x) + u.center.y;
+  let im = (u.center.z - off.y) + u.center.w;
+  var z = vec2<f32>(re, im);
+
+  let maxIter = max(u32(u.params0.y), 1u);
+  let numRoots = min(u32(u.params0.z), 16u);
+
+  var iter = 0u;
+  var converged = false;
+  for (var i = 0u; i < maxIter; i = i + 1u) {
+    let fz = ${fExpr};
+    if (cabs(fz) < 1e-6) {
+      converged = true;
+      break;
+    }
+    let dfz = ${dfExpr};
+    if (cabs(dfz) < 1e-12) {
+      break;
+    }
+    let dz = cdiv(fz, dfz);
+    z = z - dz;
+    iter = iter + 1u;
+    if (cabs(dz) < 1e-12) {
+      converged = true;
+      break;
+    }
+  }
+
+  var t = 0.0;
+  var shade = 1.0;
+  var black = false;
+  if (numRoots == 0u) {
+    t = f32(iter) / f32(maxIter);
+  } else if (converged) {
+    var best = 1e30;
+    var bestIdx = 0u;
+    for (var k = 0u; k < numRoots; k = k + 1u) {
+      let rv = u.roots[k >> 1u];
+      let rp = select(rv.xy, rv.zw, (k & 1u) == 1u);
+      let d = distance(z, rp);
+      if (d < best) {
+        best = d;
+        bestIdx = k;
+      }
+    }
+    if (best < 1e-3) {
+      t = 0.5;
+      if (numRoots > 1u) {
+        t = f32(bestIdx) / f32(numRoots - 1u);
+      }
+      shade = 1.0 - 0.8 * pow(f32(iter) / f32(maxIter), 0.6);
+    } else {
+      black = true;
+    }
+  } else {
+    black = true;
+  }
+
+  // textureSample requires uniform control flow: sample unconditionally and
+  // select the final color afterwards.
+  let sampled = textureSample(palTex, palSamp, vec2<f32>(clamp(t, 0.0, 1.0), 0.5)).rgb;
+  var color = vec3<f32>(0.02, 0.02, 0.02);
+  if (!black) {
+    color = sampled * shade;
+  }
+  return vec4<f32>(color, 1.0);
+}
+`;
 }
