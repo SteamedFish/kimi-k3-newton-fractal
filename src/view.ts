@@ -10,7 +10,9 @@ export interface ViewState {
   scale: number;
 }
 
-export const MIN_SCALE = 1e-13;
+// f32 resolves ~7 decimal digits; below 1e-7 units/px adjacent pixels quantize
+// to the same float32 coordinate and the fractal degrades into blocky patches.
+export const MIN_SCALE = 1e-7;
 export const MAX_SCALE = 1e6;
 
 export function clampScale(s: number): number {
