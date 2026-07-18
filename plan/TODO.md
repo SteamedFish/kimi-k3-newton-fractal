@@ -20,6 +20,10 @@
 - [x] Fixes from user feedback: full-depth rendering during interaction (no adaptive
       quality drop), argument-based stable basin colors, zoom floor 1e-7,
       escape bail 1e10
+- [x] Fixes round 3-5: 1024-iter depth, overflow-safe WGSL helpers (cdiv/cabs/
+      clog/csqrt), relative step tolerance, NaN break, bail 1e12; basin color from
+      converged-point argument (removes 16-root coloring limit that blackened
+      basins of untracked roots)
 - [x] Black circle at origin: iteration cap 1024 (per-pixel adaptive via early exit),
       overflow-safe cdiv/cabs/clog/csqrt, derivative guard 1e-16
 - [x] Relative convergence tolerance (fixes sin(z)+z²+a black areas), escape bail

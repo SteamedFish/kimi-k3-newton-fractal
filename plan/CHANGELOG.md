@@ -74,3 +74,16 @@
   shrinking the honest black core at critical points 10× (r 5.8e-6 → 5.2e-7).
   Expressions whose intermediates overflow earlier (z⁸, exp) now break immediately
   on NaN instead of spinning to the iteration cap.
+
+## 2026-07-18 — Basin coloring without root-list limit (user feedback)
+
+- fix(shader): basin color now derives from the argument of the converged point
+  itself instead of the nearest CPU-tracked root. The CPU root finder caps at 16
+  roots, so basins of untracked roots rendered black — 'lots of black areas' for
+  sin(z)+z^2+a zoomed out (view contains many roots) and at x in [-0.5,-0.4]
+  (pixels converge to untracked roots). f64 probe confirmed every pixel in both
+  views converges; black was purely the coloring rule. Now unlimited roots are
+  supported, color stays argument-stable, and the numRoots==0 iteration-count
+  fallback is gone. u.roots/numRoots are now unused in the shader.
+- Rare NaN speckle (near-critical fling -> cosh overflow, f32-uncomputable)
+  intentionally remains honest black.
