@@ -138,6 +138,17 @@ test('emitWGSL("z^3-1") 使用 cmul 链与 vec2<f32> 字面量，不含 cpow', (
   assert(!wgsl.includes('cpow'), `不应出现 cpow：${wgsl}`);
 });
 
+// 7b. 常量必须包装为 vec2<f32>（回归：曾发出裸 f32 导致 WGSL 类型错误）
+test('emitWGSL("z^3-a") 中常量包装为 vec2<f32>，无裸 u.consts 标量', () => {
+  const wgsl = emitWGSL(mustParse('z^3-a').ast);
+  assert(
+    wgsl.includes('vec2<f32>(u.consts[0][0], 0.0)'),
+    `常量应包装为 vec2<f32>：${wgsl}`,
+  );
+  const bare = wgsl.replace(/vec2<f32>\(u\.consts\[\d+\]\[\d+\], 0\.0\)/g, '');
+  assert(!/u\.consts/.test(bare), `存在未包装的 u.consts 标量：${wgsl}`);
+});
+
 // 8. sin(z)*z 的导数与数值差分对照
 test('"sin(z)*z" 导数与有限差分一致 (rel err < 1e-5)', () => {
   const r = mustParse('sin(z)*z');

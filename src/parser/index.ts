@@ -566,7 +566,7 @@ const WGSL_CALLS: Record<string, string> = {
  * module's shader template implements exactly these symbols):
  *  - the complex variable is referenced as local `z: vec2<f32>`
  *  - numeric literal -> `vec2<f32>(<9-significant-digit f32 literal>, 0.0)`
- *  - slider constant with index i -> `u.consts[{i >> 2}][{i & 3}]`
+ *  - slider constant with index i -> `vec2<f32>(u.consts[{i >> 2}][{i & 3}], 0.0)`
  *  - complex helpers (all `vec2<f32> -> vec2<f32>`):
  *      cadd csub cmul cdiv cneg
  *      cpow(a,b)   complex^complex via cexp(cmul(b, clog(a)))
@@ -586,7 +586,7 @@ export function emitWGSL(node: ASTNode): string {
     case 'var':
       return 'z';
     case 'const':
-      return `u.consts[${node.index >> 2}][${node.index & 3}]`;
+      return `vec2<f32>(u.consts[${node.index >> 2}][${node.index & 3}], 0.0)`;
     case 'unary':
       return node.op === '-' ? `cneg(${emitWGSL(node.arg)})` : emitWGSL(node.arg);
     case 'binary':
