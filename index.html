@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>牛顿分形可视化</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="gpu-canvas"></canvas>
+    <canvas id="overlay-canvas"></canvas>
+
+    <div id="panel">
+      <div id="panel-header">
+        <span id="panel-title">牛顿分形设置</span>
+        <button id="collapse-btn" type="button" title="折叠 / 展开">—</button>
+      </div>
+      <div id="panel-body">
+        <section class="panel-section">
+          <label class="section-label" for="expr-input">表达式</label>
+          <div class="expr-row">
+            <input
+              id="expr-input"
+              type="text"
+              value="z^3 - 1"
+              spellcheck="false"
+              autocomplete="off"
+              placeholder="例如：z^3 - 1"
+            />
+            <button id="apply-btn" type="button">应用</button>
+          </div>
+          <div id="expr-error"></div>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-label">常量参数</div>
+          <div id="consts-container"></div>
+        </section>
+
+        <section class="panel-section">
+          <label class="section-label" for="palette-select">调色板</label>
+          <select id="palette-select"></select>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-label">显示选项</div>
+          <label class="check-row">
+            <input type="checkbox" id="toggle-roots" checked />
+            <span>显示根位置</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="toggle-origin-axes" checked />
+            <span>原点坐标轴</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="toggle-border-axes" />
+            <span>边界坐标轴</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="toggle-grid" />
+            <span>网格线</span>
+          </label>
+        </section>
+
+        <section class="panel-section">
+          <div class="section-label">缩放控制</div>
+          <div class="zoom-row">
+            <button id="zoom-in" type="button">放大</button>
+            <button id="zoom-out" type="button">缩小</button>
+            <button id="zoom-reset" type="button">重置视图</button>
+          </div>
+        </section>
+
+        <section class="panel-section">
+          <label class="section-label" for="opacity-slider">面板透明度</label>
+          <input id="opacity-slider" type="range" min="30" max="100" value="85" />
+        </section>
+      </div>
+    </div>
+
+    <div id="webgpu-fallback" hidden>
+      <div class="fallback-card">
+        <h2>WebGPU 不可用</h2>
+        <p>
+          当前浏览器不支持 WebGPU，或图形设备初始化失败，分形渲染已暂停。
+          建议使用最新版 Chrome / Edge 浏览器，并确认已启用硬件加速后刷新重试。
+        </p>
+      </div>
+    </div>
+
+    <div id="toast-root"></div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
