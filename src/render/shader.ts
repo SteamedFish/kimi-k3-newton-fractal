@@ -33,22 +33,33 @@ fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
 }
 fn cdiv(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
-  let d = b.x * b.x + b.y * b.y;
-  return vec2<f32>((a.x * b.x + a.y * b.y) / d, (a.y * b.x - a.x * b.y) / d);
+  // a/b = (a/|b|) * conj(b/|b|): scaling by |b| first avoids the |a|*|b| and
+  // |b|^2 intermediates, which overflow f32 long before the quotient itself
+  // does (e.g. Newton flings near critical points reach |z| ~ 1e9).
+  let m = cabs(b);
+  let t = vec2<f32>(b.x / m, -b.y / m);
+  let s = a / m;
+  return vec2<f32>(s.x * t.x - s.y * t.y, s.x * t.y + s.y * t.x);
 }
 fn cneg(a: vec2<f32>) -> vec2<f32> { return -a; }
 fn cconj(a: vec2<f32>) -> vec2<f32> { return vec2<f32>(a.x, -a.y); }
-fn cabs(a: vec2<f32>) -> f32 { return length(a); }
+fn cabs(a: vec2<f32>) -> f32 {
+  // max-scaled hypot: length(a) squares internally and overflows f32 for
+  // |a| > ~1.8e19, which Newton flings near critical points exceed.
+  let m = max(abs(a.x), abs(a.y));
+  if (m == 0.0) { return 0.0; }
+  return m * length(a / m);
+}
 fn carg(a: vec2<f32>) -> f32 { return atan2(a.y, a.x); }
 fn cexp(a: vec2<f32>) -> vec2<f32> {
   let e = exp(a.x);
   return vec2<f32>(e * cos(a.y), e * sin(a.y));
 }
 fn clog(a: vec2<f32>) -> vec2<f32> {
-  return vec2<f32>(0.5 * log(a.x * a.x + a.y * a.y), atan2(a.y, a.x));
+  return vec2<f32>(log(cabs(a)), atan2(a.y, a.x));
 }
 fn csqrt(a: vec2<f32>) -> vec2<f32> {
-  let r = length(a);
+  let r = cabs(a);
   let re = sqrt(max(0.0, 0.5 * (r + a.x)));
   var im = sqrt(max(0.0, 0.5 * (r - a.x)));
   if (a.y < 0.0) { im = -im; }
@@ -115,7 +126,7 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
       break;
     }
     let dfz = ${dfExpr};
-    if (cabs(dfz) < 1e-12) {
+    if (cabs(dfz) < 1e-16) {
       break;
     }
     let dz = cdiv(fz, dfz);
