@@ -132,10 +132,16 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let dz = cdiv(fz, dfz);
     z = z - dz;
     iter = iter + 1u;
-    if (cabs(z) > 1e10) {
+    if (z.x != z.x || z.y != z.y) {
       break;
     }
-    if (cabs(dz) < 1e-12) {
+    if (cabs(z) > 1e12) {
+      break;
+    }
+    // Relative step tolerance: f32's absolute evaluation error grows with the
+    // largest intermediate (cosh/sinh, high powers), so a fixed |dz| floor is
+    // unreachable for expressions like sin(z) + z^2 + a.
+    if (cabs(dz) < 1e-6 * max(1.0, cabs(z))) {
       converged = true;
       break;
     }
