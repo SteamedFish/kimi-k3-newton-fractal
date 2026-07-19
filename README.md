@@ -67,7 +67,8 @@ Examples to try: `z^3 - 1` · `z^3 + a*z + 1` · `sin(z) + z` · `exp(z) - 2` ·
 1. Push this repository to GitHub.
 2. In the repository settings: **Settings → Pages → Source → GitHub Actions**.
 3. Every push to `main` runs `.github/workflows/deploy.yml`, builds `dist/`, and publishes it.
-   The workflow can also be triggered manually from the Actions tab.
+   The workflow can also be triggered manually from the **Actions → Deploy → Run workflow**
+   button (the `workflow_dispatch` trigger is enabled in `.github/workflows/deploy.yml`).
 
 ## How it works
 
@@ -95,11 +96,6 @@ This project was generated with the **Kimi K3** model from the requirements in
 > Read all documents under `docs/`, then generate the website according to
 > `docs/requirements.md`. During development, if subagents are used, use only the "deep"
 > subagent (others are unavailable due to quota), e.g. for exploration tasks.
-
-Follow-up prompt (sent when development resumed after a quota pause, verbatim):
-
-> task was paused due to quota issues. now quota was reset, please continue.
-> remember to update all the prompt I sent, including this one, to the readme.
 
 Implementation, testing, and documentation were carried out by the AI agent following those
 requirements, including WebGPU rendering, expression parsing with symbolic differentiation,
