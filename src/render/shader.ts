@@ -159,7 +159,13 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     if (abs(z.x) < 1e-20 && abs(z.y) < 1e-20) {
       t = 0.5;
     } else {
-      t = (atan2(z.y, z.x) + NF_PI) / (2.0 * NF_PI);
+      // Snap the converged imaginary part to 0 near the real axis: pixels of the
+      // same negative-real-root basin arrive with Im of either sign, and raw
+      // atan2 would jump between ±π (t = 1.0 vs 0.0), splitting the basin into
+      // two colors (visible for every even power, which always has a root at
+      // arg π). The window is far above the |dz| convergence tolerance.
+      let zy = select(z.y, 0.0, abs(z.y) < 1e-3 * max(1.0, abs(z.x)));
+      t = (atan2(zy, z.x) + NF_PI) / (2.0 * NF_PI);
     }
     shade = 1.0 - 0.8 * pow(f32(iter) / f32(maxIter), 0.6);
   } else {

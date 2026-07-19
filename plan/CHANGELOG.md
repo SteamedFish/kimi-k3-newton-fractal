@@ -96,3 +96,13 @@
   (f64 survives only to x ≈ -6.5; exact arithmetic still needs >1024 steps for
   x ≲ -6.2). Not a bug — no float can represent e^44000. Right side renders the
   full striped exp fractal. Documented as known limitation in both READMEs.
+
+## 2026-07-18 — Even-power basin split fix (user feedback)
+
+- fix(shader): snap the converged point's imaginary part to 0 near the real axis
+  before the argument-based coloring. Every even power has a root at arg π, and
+  its basin pixels converge with Im of either sign, so raw atan2 jumped between
+  ±π (t = 1.0 vs 0.0) and split the basin into two colors (z^2-1 showed yellow/
+  purple arc banding). The snap window (1e-3 * max(1,|Re|)) is far above the |dz|
+  convergence tolerance. Verified: z^2-1 two clean basins, z^4-1 four uniform
+  basins, z^3-1 unchanged.
