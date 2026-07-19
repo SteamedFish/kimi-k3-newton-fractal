@@ -8,13 +8,13 @@ export interface FrameParams {
   maxIter: number;
   /** Slider constant values ordered by ParseResult.constants (max 16). */
   consts: readonly number[];
-  /** Flat [re0, im0, re1, im1, …] root positions (max 16 roots). */
-  roots: readonly number[];
+/** Flat [re, im, paletteT, 0] × ≤8 roots (one root per vec4). */
+roots: readonly number[];
 }
 
 const UNIFORM_SIZE = 224;
 const UNIFORM_FLOATS = UNIFORM_SIZE / 4;
-const MAX_ROOTS = 16;
+const MAX_ROOTS = 8;
 const MAX_CONSTS = 16;
 
 /**
@@ -219,7 +219,7 @@ export class NewtonRenderer {
       // uniform struct has no resolution field. See shader.ts fsMain.
       const [cxHi, cxLo] = splitHiLo(p.view.cx - 0.5 * w * scalePerDevicePx);
       const [cyHi, cyLo] = splitHiLo(p.view.cy + 0.5 * h * scalePerDevicePx);
-      const numRoots = Math.min(MAX_ROOTS, p.roots.length >> 1);
+      const numRoots = Math.min(MAX_ROOTS, p.roots.length >> 2);
       const numConsts = Math.min(MAX_CONSTS, p.consts.length);
       d.fill(0);
       d[0] = cxHi;
@@ -232,8 +232,9 @@ export class NewtonRenderer {
       d[7] = numConsts;
       for (let i = 0; i < numConsts; i++) d[8 + i] = p.consts[i];
       for (let r = 0; r < numRoots; r++) {
-        d[24 + 2 * r] = p.roots[2 * r];
-        d[25 + 2 * r] = p.roots[2 * r + 1];
+d[24 + 4 * r] = p.roots[4 * r];
+d[25 + 4 * r] = p.roots[4 * r + 1];
+d[26 + 4 * r] = p.roots[4 * r + 2];
       }
       this.device.queue.writeBuffer(this.uniformBuffer, 0, d);
 

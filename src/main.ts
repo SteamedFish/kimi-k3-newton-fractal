@@ -49,6 +49,42 @@ let roots: Array<[number, number]> = [];
 let flatRoots: number[] = [];
 let rootColors: string[] = [];
 
+// Persistent root->color-slot assignment: a root keeps its slot for the whole
+// expression session (matched by position), so basin/marker colors are stable
+// across pans and zooms. New roots greedily take the free slot farthest from
+// used ones, which spreads symmetric root sets (z^n - a) evenly on the palette.
+const MAX_TRACKED_ROOTS = 8;
+const ROOT_MATCH_TOL = 2e-3;
+let rootSlots: Array<{ x: number; y: number; slot: number }> = [];
+let activeSlots: Array<{ x: number; y: number; slot: number }> = [];
+
+function slotT(slot: number): number {
+  return slot / (MAX_TRACKED_ROOTS - 1);
+}
+
+function assignSlots(found: Array<[number, number]>): void {
+  const used = new Set(rootSlots.map((s) => s.slot));
+  for (const [x, y] of found) {
+    if (rootSlots.some((s) => Math.hypot(s.x - x, s.y - y) < ROOT_MATCH_TOL)) continue;
+    let bestSlot = -1;
+    let bestScore = -1;
+    for (let c = 0; c < MAX_TRACKED_ROOTS; c++) {
+      if (used.has(c)) continue;
+      let score = c === 0 ? 1 : 0;
+      if (used.size > 0) {
+        score = Math.min(...[...used].map((u) => Math.abs(u - c)));
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestSlot = c;
+      }
+    }
+    if (bestSlot < 0) continue;
+    used.add(bestSlot);
+    rootSlots.push({ x, y, slot: bestSlot });
+  }
+}
+
 let rootsTimer = 0;
 let applySeq = 0;
 
@@ -136,14 +172,18 @@ function recomputeRoots(): void {
   if (fFn && dfFn) {
     const w = gpuCanvas.clientWidth || window.innerWidth;
     const h = gpuCanvas.clientHeight || window.innerHeight;
-    const found = findRoots(fFn, dfFn, constValues, view, w, h, 16);
+    const found = findRoots(fFn, dfFn, constValues, view, w, h, MAX_TRACKED_ROOTS);
     if (found.length > 0) {
-      roots = found.map(([x, y]) => [x, Math.abs(y) < 1e-6 ? 0 : y]);
+      assignSlots(found);
+      activeSlots = rootSlots
+        .filter((s) => found.some(([x, y]) => Math.hypot(s.x - x, s.y - y) < ROOT_MATCH_TOL))
+        .sort((a, b) => a.slot - b.slot);
+      roots = activeSlots.map((s) => [s.x, s.y]);
+      flatRoots = [];
+      for (const s of activeSlots) flatRoots.push(s.x, s.y, slotT(s.slot), 0);
+      updateRootColors();
     }
   }
-  flatRoots = [];
-  for (const [x, y] of roots) flatRoots.push(x, y);
-  updateRootColors();
 }
 
 function updateRootColors(): void {
@@ -152,8 +192,7 @@ function updateRootColors(): void {
   if (n === 0 || PALETTES.length === 0) return;
   const { rgba } = getPalette(paletteId);
   for (let i = 0; i < n; i++) {
-    const [rx, ry] = roots[i];
-    const t = rx === 0 && ry === 0 ? 0.5 : Math.atan2(ry, rx) / (2 * Math.PI) + 0.5;
+    const t = slotT(activeSlots[i].slot);
     const idx = Math.min(255, Math.max(0, Math.round(t * 255))) * 4;
     rootColors.push(`rgb(${rgba[idx]}, ${rgba[idx + 1]}, ${rgba[idx + 2]})`);
   }
@@ -293,6 +332,8 @@ async function applyExpression(): Promise<void> {
     if (seq !== applySeq) return;
   }
   roots = [];
+  rootSlots = [];
+  activeSlots = [];
   recomputeRoots();
   requestRender(false);
 }

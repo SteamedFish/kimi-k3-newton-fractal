@@ -27,7 +27,6 @@
 export function buildShader(fExpr: string, dfExpr: string): string {
   return /* wgsl */ `
 fn cadd(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return a + b; }
-const NF_PI = 3.1415927;
 fn csub(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return a - b; }
 fn cmul(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
   return vec2<f32>(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
@@ -151,21 +150,34 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
   var shade = 1.0;
   var black = false;
   if (converged) {
-    // Color by the argument of the converged point itself (which approximates a
-    // root): stable under pan/zoom, and works even when the converged-to root is
-    // not among the CPU-tracked roots (a zoomed-out view can contain more roots
-    // than the root slot budget; nearest-tracked-root matching painted those
-    // basins black).
-    if (abs(z.x) < 1e-20 && abs(z.y) < 1e-20) {
-      t = 0.5;
+    // Tracked roots carry their persistent color-slot position in u.roots[k].z
+    // (assigned CPU-side, stable for the whole expression session). Roots beyond
+    // the slot budget get a stable integer hash of the converged position — no
+    // argument/angle is used, so collinear roots (sin(z): all roots on the real
+    // axis) still get distinct colors and no basin can split at a branch cut.
+    var best = 1e30;
+    var bestT = -1.0;
+    let nR = min(numRoots, 8u);
+    for (var k = 0u; k < nR; k = k + 1u) {
+      let rv = u.roots[k];
+      let d = distance(z, rv.xy);
+      if (d < best) {
+        best = d;
+        bestT = rv.z;
+      }
+    }
+    if (best < 1e-3) {
+      t = bestT;
     } else {
-      // Snap the converged imaginary part to 0 near the real axis: pixels of the
-      // same negative-real-root basin arrive with Im of either sign, and raw
-      // atan2 would jump between ±π (t = 1.0 vs 0.0), splitting the basin into
-      // two colors (visible for every even power, which always has a root at
-      // arg π). The window is far above the |dz| convergence tolerance.
-      let zy = select(z.y, 0.0, abs(z.y) < 1e-3 * max(1.0, abs(z.x)));
-      t = (atan2(zy, z.x) + NF_PI) / (2.0 * NF_PI);
+      let qx = floor(z.x * 500.0 + 0.5);
+      let qy = floor(z.y * 500.0 + 0.5);
+      var h = bitcast<u32>(qx) ^ (bitcast<u32>(qy) * 0x27d4eb2du);
+      h = h ^ (h >> 15u);
+      h = h * 0x85ebca6bu;
+      h = h ^ (h >> 13u);
+      h = h * 0xc2b2ae35u;
+      h = h ^ (h >> 16u);
+      t = f32(h & 8388607u) / 8388608.0;
     }
     shade = 1.0 - 0.8 * pow(f32(iter) / f32(maxIter), 0.6);
   } else {
