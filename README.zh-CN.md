@@ -88,10 +88,5 @@ DPR 上限为 2。
 > 开发过程中，如要使用 subagent，仅使用 "deep" subagent，其他 subagent 因为 quota
 > 不足暂时无法使用。可以使用 deep subagent 用于例如 explore 等任务。
 
-后续提示词（配额恢复后继续开发时）：
-
-> task was paused due to quota issues. now quota was reset, please continue.
-> remember to update all the prompt I sent, including this one, to the readme.
-
 包括 WebGPU 渲染、带符号求导的表达式解析、交互式 UI 在内的实现、测试与文档，
 均由 AI 代理按照上述需求完成。
