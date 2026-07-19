@@ -28,8 +28,10 @@ with smooth zooming, live parameter sliders, axis overlays, and switchable color
   double-single (float32 pair) coordinate mapping keeps the view stable far beyond plain
   float32 precision. Zoom is capped at 1e-7 units/pixel — below that, adjacent pixels
   quantize to the same float32 coordinate and the image degrades into blocky patches.
-  Basin colors are derived from each root's argument (angle), so they stay stable as
-  you pan and zoom. For `exp`-family expressions the far-left half-plane is honestly
+  Basin colors are assigned per root identity: the CPU tracks up to 8 roots in a
+  persistent slot map (roots keep their palette slot across pans and zooms, greedy
+  max-spread assignment), and basins of untracked roots get a deterministic color
+  hashed from the converged position — so colors stay stable everywhere. For `exp`-family expressions the far-left half-plane is honestly
   black: Newton flings those points to ~2e^|x| and the next `exp` overflows any float
   (f32 at x ≲ −3.8, f64 at x ≲ −6.5) — reference renderings show the same black region.
 - **10+ color palettes** — Viridis, Plasma, Magma, Inferno, Cividis, Turbo, Rainbow, Jet,

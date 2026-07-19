@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom design: affine-frame proposal (docs only)
+
+- docs(research): added §5 深缩放精度分析与方案设计. Conclusion of the
+  normalized-offset discussion: coordinate-only normalization buys nothing —
+  scale and pixel index are already passed separately; the real walls are the
+  f32 (hi+off) addition absorption (~1e-7·|c|, current zoom floor) and the
+  f32 iteration state itself. Proposal A: full double-single iteration
+  (~1e-14·|c|, 4-10× shader cost). Proposal B (recommended): exploit Newton's
+  affine invariance — iterate g(w)=f(c+s·w) in w=(z−c)/s frame, push the
+  affine substitution symbolically through the expression tree (binomial for
+  integer powers, addition formulas for trig/exp/hyperbolic), compute the
+  resulting constants per frame on CPU in f64 and pass them as
+  mantissa×2^exponent uniforms; depth limit becomes the CPU f64 range
+  (~1e-300) with f32 shader precision fully decoupled from zoom. Basin
+  coloring must switch back to a CPU f64 root table (w≈0 at the centered
+  root breaks argument-based coloring).
+- plan(TODO): backlog gains proposal B (main line) and proposal A (fallback).
+
 ## 2026-07-18 — Initial implementation
 
 - Scaffold: Vite 6 + TypeScript strict, frozen cross-module contracts, git repo.
@@ -106,3 +124,18 @@
   purple arc banding). The snap window (1e-3 * max(1,|Re|)) is far above the |dz|
   convergence tolerance. Verified: z^2-1 two clean basins, z^4-1 four uniform
   basins, z^3-1 unchanged.
+
+## 2026-07-18 — Root-identity slot coloring (user feedback: sin(z) wrong)
+
+- sin(z) has all roots on the real axis, so argument-based coloring collapsed its
+  infinitely many basins to two flat colors (positive roots arg 0, negative arg pi).
+- fix(main/render): persistent root-slot map on the CPU (up to 8 roots, matched by
+  position across pans/zooms, greedy max-spread slot assignment; reset on expression
+  change); per-root palette t rides in the roots uniform ([re, im, t, 0] x 8, one
+  root per vec4, MAX_ROOTS 16 -> 8); basins of untracked roots get a deterministic
+  murmur3-fmix32 hash of the 2e-3-quantized converged position. No atan2 anywhere;
+  the even-power Im-snap workaround is gone (root cause fixed properly).
+- Root markers use the same slot t, so markers always match their basins.
+- Verified: sin(z) strips get distinct colors with markers matching basins;
+  z^3-1 keeps 3 maximally-spread colors; z^2-1 uniform basins; sin(z)+z^2+a zoomed
+  out shows dozens of distinctly colored stripes with zero black basins.

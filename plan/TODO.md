@@ -24,6 +24,10 @@
       clog/csqrt), relative step tolerance, NaN break, bail 1e12; basin color from
       converged-point argument (removes 16-root coloring limit that blackened
       basins of untracked roots)
+- [x] Fixes round 8-9: even-power basin split (Im snap, superseded) → definitive
+      root-identity coloring: persistent 8-slot CPU root map with greedy max-spread
+      assignment + deterministic position-hash fallback; sin(z) strips now distinct,
+      markers always match basins
 - [x] Black circle at origin: iteration cap 1024 (per-pixel adaptive via early exit),
       overflow-safe cdiv/cabs/clog/csqrt, derivative guard 1e-16
 - [x] Relative convergence tolerance (fixes sin(z)+z²+a black areas), escape bail
@@ -35,6 +39,11 @@
 
 ## Backlog / ideas
 
+- [ ] Deep zoom 方案 B（主线）：仿射坐标帧渲染 —— w=(z−c)/s，仿射代入沿表达式树
+      符号化下推，CPU f64 计算展开常数，尾数+指数分离传 uniform；盆地着色改回
+      CPU 根表最近根匹配。设计细节见 docs/research.md §5
+- [ ] Deep zoom 方案 A（中间里程碑 / 方案 B 回退）：全流程 double-single 迭代
+      （dsAdd/dsMul 贯穿表达式求值与牛顿步），深度 ~1e-14·|center|
 - [ ] High-resolution PNG export (tiled rendering)
 - [ ] Halley / Householder iteration methods
 - [ ] Root dragging to edit polynomial coefficients
