@@ -59,10 +59,17 @@ fn clog(a: vec2<f32>) -> vec2<f32> {
 }
 fn csqrt(a: vec2<f32>) -> vec2<f32> {
   let r = cabs(a);
-  let re = sqrt(max(0.0, 0.5 * (r + a.x)));
-  var im = sqrt(max(0.0, 0.5 * (r - a.x)));
+  if (r == 0.0) { return vec2<f32>(0.0, 0.0); }
+  // Numerically stable branch: the cancelled component is obtained by division
+  // instead of sqrt(r - x), which loses all precision when r ≈ x (y ≈ 0, x > 0)
+  // and previously made |sqrt(z)| collapse to the real value, faking convergence.
+  if (a.x >= 0.0) {
+    let re = sqrt(0.5 * (r + a.x));
+    return vec2<f32>(re, a.y / (2.0 * re));
+  }
+  var im = sqrt(0.5 * (r - a.x));
   if (a.y < 0.0) { im = -im; }
-  return vec2<f32>(re, im);
+  return vec2<f32>(a.y / (2.0 * im), im);
 }
 fn cpow(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> { return cexp(cmul(b, clog(a))); }
 fn csin(a: vec2<f32>) -> vec2<f32> {
