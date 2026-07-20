@@ -32,6 +32,10 @@
       overflow-safe cdiv/cabs/clog/csqrt, derivative guard 1e-16
 - [x] Relative convergence tolerance (fixes sin(z)+z²+a black areas), escape bail
       1e12 + NaN break (origin black core shrunk 10×)
+- [x] Stable complex sqrt (round 10): replaced algebraic r-x form with standard
+      stable branch (im=y/(2re) for x≥0, re=y/(2im) for x<0) — catastrophic
+      cancellation near positive real axis caused false convergence ~1.1e-3 off
+      root → banded arc garbage on sqrt(z)-1.65 and other sqrt expressions
 
 ## In progress
 

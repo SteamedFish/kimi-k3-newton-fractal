@@ -139,3 +139,17 @@
 - Verified: sin(z) strips get distinct colors with markers matching basins;
   z^3-1 keeps 3 maximally-spread colors; z^2-1 uniform basins; sin(z)+z^2+a zoomed
   out shows dozens of distinctly colored stripes with zero black basins.
+
+## 2026-07-19 — Stable complex sqrt (user feedback: sqrt(z)-1.65 spurious structures)
+
+- fix(shader): catastrophic cancellation in algebraic csqrt. For z near the positive
+  real axis (|y| tiny vs x>0), r-x (r=|z|) rounds to ~0 in f32 when y^2/2x < ulp(x),
+  zeroing the imaginary part: sqrt(z) computed as (1.65, 0) and |f| as ~0 for points
+  up to ~1.1e-3 off the root — false convergence just past the 1e-3 nearest-root
+  acceptance radius, dumping those pixels into the position-hash fallback and
+  painting banded arc garbage. sqrt(z)-1.65 (single root, entire plane one basin)
+  showed colored arcs; any sqrt-containing expression near positive-real arguments
+  was affected. Replaced with the standard stable form: x>=0 -> im = y/(2*re);
+  x<0 -> re = y/(2*im) with sign flip (branch-cut convention preserved).
+  GPU harness readback: max converged-z deviation 1.1e-3 -> 3.5e-6, zero pixels
+  beyond the acceptance radius (was 184/2560).
