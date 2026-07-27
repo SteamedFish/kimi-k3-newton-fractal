@@ -167,6 +167,20 @@ function renderFrame(maxIter: number, interaction = false): void {
   redrawOverlay();
 }
 
+// Read-only debug/E2E handle: lets browser tests observe the live render
+// state (view scale, deep-mode flags) without poking module internals.
+(window as unknown as { __nf: unknown }).__nf = {
+  get view(): ViewState {
+    return view;
+  },
+  get deepMode(): boolean {
+    return deepMode;
+  },
+  get dsReady(): boolean {
+    return dsReady;
+  },
+};
+
 function requestRender(interaction: boolean): void {
   renderFrame(MAX_ITER, interaction);
 }

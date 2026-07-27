@@ -36,6 +36,12 @@
       stable branch (im=y/(2re) for x≥0, re=y/(2im) for x<0) — catastrophic
       cancellation near positive real axis caused false convergence ~1.1e-3 off
       root → banded arc garbage on sqrt(z)-1.65 and other sqrt expressions
+- [x] Deep zoom v1（方案 A）：z 帧全流程 double-single 迭代 —— DS 复数库
+      (src/render/ds.ts) + WGSL DS 库 (ds-wgsl.ts) + parser emitWGSLDS/dsCompatible
+      + 第二条渲染管线 (buildShaderDS/renderDS) + hi/lo 常数与根表传输 +
+      1e-12 容差 + 1e-5/3e-5·max(1,|c|) 迟滞自动切换 + 缩放下限 1e-14·max(1,|c|)。
+      ln/非整数幂回退 f32 + 提示；DS 迭代上限 256（TDR 防护）。浏览器 E2E 全项
+      通过（f64 定量比对一致、迟滞、下限钳制、sin(z) 超越函数、ln 回退）
 
 ## In progress
 
@@ -43,10 +49,6 @@
 
 ## Backlog / ideas
 
-- [ ] Deep zoom v1（主线）：方案 A —— z 帧全流程 double-single 迭代（DS 复数库
-      + Cody-Waite/Taylor DS 超越函数 + hi/lo 常数与根表传输 + 1e-12 容差 +
-      1e-5/3e-5·max(1,|c|) 迟滞自动切换，DS 模式下缩放下限放宽到 ~1e-14·max(1,|c|)）。
-      ln/非整数幂 v1 不支持（回退 f32 + 提示）。设计细节见 docs/research.md §5
 - [ ] Deep zoom 方案 B（搁置）：仿射坐标帧 —— 数值复审（2026-07-19）证明 B-f32 对
       边界缩放零收益、近根深度仅 ~1e-16（f64 常数求值墙），B+DS 相对 A 净收益
       只剩近根两个数量级，成本/收益不成立。复审分析见 docs/research.md §5.3

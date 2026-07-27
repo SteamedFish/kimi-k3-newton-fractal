@@ -1,5 +1,24 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom T5: browser E2E + TDR guard, feature complete
+
+- fix(render): DS pipeline caps maxIter at 256 (`DS_MAX_ITER`) — 1024 uncapped
+  DS iterations on wandering `sin(z)` pixels exceeded the OS GPU watchdog and
+  killed the WebGPU device (observed live in E2E). 256 keeps worst-case frame
+  cost in the safe zone; converged-pixel visuals are unchanged.
+- feat(main): read-only `window.__nf` debug handle (view scale, deepMode,
+  dsReady) for browser E2E observability.
+- E2E (Chrome, SwiftShader WebGPU) all green: silent DS pipeline compile;
+  hysteresis enter at 1e-5·max(1,|c|) with toast / exit at 3e-5; crisp
+  filaments at 2.8e-6 and 6.9e-9; DS == f64 CPU Newton on all sampled pixels
+  at 3.85e-12 with |c|≈0.72; deep floor clamps exactly at 1e-14·max(1,|c|);
+  sin(z) transcendental DS converges consistently with no device loss after
+  the cap; ln(z) falls back with an explanatory toast and keeps the 1e-7
+  floor. Known honest limit documented: around poles of the Newton map (e.g.
+  the origin of z³−1) a black disk grows below scale ~6e-8 — the iterate's
+  one-time fling (~1/|z|²) exceeds f32's exponent range (bail |z|>1e12);
+  this is an exponent-range wall, not a precision wall.
+
 ## 2026-07-19 — Deep zoom T4: DS pipeline wired with hysteresis auto-switch
 
 - feat(render): gpu.ts gains the double-single pipeline — second uniform

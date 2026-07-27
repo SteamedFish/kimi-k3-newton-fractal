@@ -19,6 +19,10 @@ const UNIFORM_SIZE = 224;
 const UNIFORM_FLOATS = UNIFORM_SIZE / 4;
 const DS_UNIFORM_SIZE = 336;
 const DS_UNIFORM_FLOATS = DS_UNIFORM_SIZE / 4;
+// TDR guard: a DS iteration costs ~10-20x an f32 one (transcendentals much
+// more); 1024 uncapped DS iterations on non-converging pixels can exceed the
+// OS GPU watchdog and kill the device, so the DS pipeline caps maxIter lower.
+const DS_MAX_ITER = 256;
 const MAX_ROOTS = 8;
 const MAX_CONSTS = 16;
 
@@ -342,7 +346,7 @@ export class NewtonRenderer {
     d[3] = cyLo;
     d[4] = sHi;
     d[5] = sLo;
-    d[6] = p.maxIter;
+    d[6] = Math.min(p.maxIter, DS_MAX_ITER);
     d[7] = numRoots;
     d[8] = numConsts;
     for (let i = 0; i < numConsts; i++) {

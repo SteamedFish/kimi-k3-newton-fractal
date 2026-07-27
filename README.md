@@ -24,10 +24,15 @@ with smooth zooming, live parameter sliders, axis overlays, and switchable color
 - **Three independent axis layers** — origin X–Y axes, canvas border axes, and a full grid,
   each individually toggleable; tick labels follow the view in real time with nice-number
   steps and scientific notation at extreme scales.
-- **Deep, smooth zoom** — mouse wheel (centered on cursor), on-screen buttons, and drag pan;
-  double-single (float32 pair) coordinate mapping keeps the view stable far beyond plain
-  float32 precision. Zoom is capped at 1e-7 units/pixel — below that, adjacent pixels
-  quantize to the same float32 coordinate and the image degrades into blocky patches.
+- **Deep, smooth zoom** — mouse wheel (centered on cursor), on-screen buttons, and drag pan.
+  Below scale 1e-5 the renderer automatically switches to a **double-single precision
+  pipeline** (full Newton iteration in float32-pair arithmetic, ~48-bit) and the zoom
+  floor relaxes from 1e-7 to ~1e-14·max(1,|center|) — filaments stay crisp a million
+  times deeper than plain float32 allows, and switching back above 3e-5 is seamless
+  (hysteresis). Expressions using `ln`/`log` or non-integer powers stay on the f32
+  pipeline with a one-time notice. Around poles of the Newton map (e.g. the origin of
+  `z^3 - 1`) a black disk appears below ~6e-8: the iterate's one-time fling exceeds
+  float32's exponent range — an honest numerical boundary, not a rendering bug.
   Basin colors are assigned per root identity: the CPU tracks up to 8 roots in a
   persistent slot map (roots keep their palette slot across pans and zooms, greedy
   max-spread assignment), and basins of untracked roots get a deterministic color
