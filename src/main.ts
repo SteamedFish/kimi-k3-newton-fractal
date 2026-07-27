@@ -179,6 +179,12 @@ function renderFrame(maxIter: number, interaction = false): void {
   get dsReady(): boolean {
     return dsReady;
   },
+  get adapter(): string {
+    return renderer?.adapterInfo ?? 'none';
+  },
+  get dsIterCap(): number {
+    return renderer?.dsIterBudget ?? 0;
+  },
 };
 
 function requestRender(interaction: boolean): void {
@@ -377,7 +383,10 @@ async function applyExpression(): Promise<void> {
     const compat = compatA.ok ? dsCompatible(result.derivative) : compatA;
     dsReady = false;
     deepToastShown = false;
-    if (compat.ok) {
+    if (renderer.isSoftwareAdapter) {
+      // SwiftShader/llvmpipe rasterizes the DS shader on the CPU (10-20x f32
+      // cost); deep zoom stays off, the boot toast explains how to enable it.
+    } else if (compat.ok) {
       dsReady = await renderer.setExpressionDS(
         emitWGSLDS(result.ast),
         emitWGSLDS(result.derivative),
@@ -551,6 +560,14 @@ async function boot(): Promise<void> {
     renderer = null;
     showFallback();
   });
+
+  if (renderer.isSoftwareAdapter) {
+    toast(
+      `检测到软件渲染（${renderer.adapterInfo}）：WebGPU 未使用 GPU 加速，深缩放已禁用。` +
+        '请启用硬件加速（Chrome 可在 chrome://flags 启用 Vulkan / WebGPU）后刷新',
+      'warn',
+    );
+  }
 
   await applyExpression();
 }

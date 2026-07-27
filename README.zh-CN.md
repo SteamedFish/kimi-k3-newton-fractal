@@ -46,7 +46,10 @@ npm run build      # 类型检查 + 生产构建（输出到 dist/）
 npm run preview    # 预览生产构建
 ```
 
-需要支持 WebGPU 的浏览器（推荐最新版 Chrome / Edge）。
+需要支持 WebGPU 的浏览器（推荐最新版 Chrome / Edge）**并启用 GPU 硬件加速**。
+若浏览器用 CPU 软渲染 WebGPU（SwiftShader —— Linux 未启用 Vulkan 或 GPU 被拉黑时
+常见），基础渲染仍可用但深缩放会被禁用；在 `chrome://flags` 启用 *Vulkan* /
+*WebGPU*（或解除 GPU 加速阻止）后刷新即可。应用启动时会自动检测并提示。
 
 ## 表达式语法
 

@@ -42,6 +42,10 @@
       1e-12 容差 + 1e-5/3e-5·max(1,|c|) 迟滞自动切换 + 缩放下限 1e-14·max(1,|c|)。
       ln/非整数幂回退 f32 + 提示；DS 迭代上限 256（TDR 防护）。浏览器 E2E 全项
       通过（f64 定量比对一致、迟滞、下限钳制、sin(z) 超越函数、ln 回退）
+- [x] Perf round（用户实测反馈）：软件渲染适配器检测（SwiftShader/llvmpipe →
+      禁用深缩放 + 启用硬件加速指引 toast）+ 基于 onSubmittedWorkDone 真实帧
+      耗时的自适应 DS 迭代预算（>250ms 减半至 32 下限，<90ms 回升至 256）——
+      近 Julia 游荡视图从冻结降级为更多黑点，保持可交互
 
 ## In progress
 

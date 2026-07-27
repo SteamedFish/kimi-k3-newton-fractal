@@ -23,6 +23,12 @@ const DS_UNIFORM_FLOATS = DS_UNIFORM_SIZE / 4;
 // more); 1024 uncapped DS iterations on non-converging pixels can exceed the
 // OS GPU watchdog and kill the device, so the DS pipeline caps maxIter lower.
 const DS_MAX_ITER = 256;
+// Adaptive DS iteration budget: measured GPU frame time (onSubmittedWorkDone)
+// drives the cap between these bounds so near-Julia views stay interactive
+// even on weak GPUs (non-converged pixels go black instead of freezing).
+const DS_ITER_MIN = 32;
+const DS_FRAME_SLOW_MS = 250;
+const DS_FRAME_FAST_MS = 90;
 const MAX_ROOTS = 8;
 const MAX_CONSTS = 16;
 
@@ -51,6 +57,19 @@ export class NewtonRenderer {
   private pipelineDS: GPURenderPipeline | null = null;
   private exprGen = 0;
   private disposed = false;
+  private dsIterCap = DS_MAX_ITER;
+  private dsFrameEma = 0;
+  private dsSubmitCount = 0;
+
+  /** Human-readable WebGPU adapter description (e.g. "ANGLE (...)", "SwiftShader"). */
+  adapterInfo = 'unknown';
+  /** True when the adapter is CPU-rasterized (SwiftShader/llvmpipe): DS stays off. */
+  isSoftwareAdapter = false;
+
+  /** Current adaptive DS iteration budget (DS_MAX_ITER down to DS_ITER_MIN). */
+  get dsIterBudget(): number {
+    return this.dsIterCap;
+  }
 
   static async create(canvas: HTMLCanvasElement): Promise<NewtonRenderer | null> {
     try {
@@ -72,6 +91,21 @@ export class NewtonRenderer {
         return null;
       }
       const renderer = new NewtonRenderer(canvas, device, context, format);
+      interface GPUAdapterInfoLike {
+        vendor?: string;
+        architecture?: string;
+        device?: string;
+        description?: string;
+      }
+      const info = (adapter as GPUAdapter & { info?: GPUAdapterInfoLike }).info;
+      renderer.adapterInfo = info
+        ? [info.vendor, info.architecture, info.device, info.description]
+            .filter((s): s is string => typeof s === 'string' && s.length > 0)
+            .join(' | ')
+        : 'unknown';
+      renderer.isSoftwareAdapter = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(
+        renderer.adapterInfo,
+      );
       renderer.watchDeviceLost();
       return renderer;
     } catch {
@@ -346,7 +380,7 @@ export class NewtonRenderer {
     d[3] = cyLo;
     d[4] = sHi;
     d[5] = sLo;
-    d[6] = Math.min(p.maxIter, DS_MAX_ITER);
+    d[6] = Math.min(p.maxIter, this.dsIterCap);
     d[7] = numRoots;
     d[8] = numConsts;
     for (let i = 0; i < numConsts; i++) {
@@ -364,10 +398,21 @@ export class NewtonRenderer {
       d[76 + r] = p.roots[4 * r + 2];
     }
     this.device.queue.writeBuffer(this.dsUniformBuffer, 0, d);
-    this.draw(this.pipelineDS as GPURenderPipeline, this.activeDSBindGroup as GPUBindGroup);
+    this.draw(this.pipelineDS as GPURenderPipeline, this.activeDSBindGroup as GPUBindGroup, true);
   }
 
-  private draw(pipeline: GPURenderPipeline, bindGroup: GPUBindGroup): void {
+  private noteDSFrame(ms: number): void {
+    this.dsFrameEma = this.dsFrameEma === 0 ? ms : this.dsFrameEma * 0.6 + ms * 0.4;
+    if (this.dsFrameEma > DS_FRAME_SLOW_MS && this.dsIterCap > DS_ITER_MIN) {
+      this.dsIterCap = Math.max(DS_ITER_MIN, this.dsIterCap >> 1);
+      this.dsFrameEma = 0;
+    } else if (this.dsFrameEma < DS_FRAME_FAST_MS && this.dsIterCap < DS_MAX_ITER) {
+      this.dsIterCap = Math.min(DS_MAX_ITER, this.dsIterCap + 32);
+      this.dsFrameEma = 0;
+    }
+  }
+
+  private draw(pipeline: GPURenderPipeline, bindGroup: GPUBindGroup, timed = false): void {
     const encoder = this.device.createCommandEncoder();
     const pass = encoder.beginRenderPass({
       colorAttachments: [
@@ -384,6 +429,22 @@ export class NewtonRenderer {
     pass.draw(3);
     pass.end();
     this.device.queue.submit([encoder.finish()]);
+    if (timed) {
+      const id = ++this.dsSubmitCount;
+      const t0 = performance.now();
+      const queue = this.device.queue as GPUQueue & {
+        onSubmittedWorkDone?: () => Promise<void>;
+      };
+      queue.onSubmittedWorkDone?.()
+        .then(() => {
+          if (id === this.dsSubmitCount && !this.disposed) {
+            this.noteDSFrame(performance.now() - t0);
+          }
+        })
+        .catch(() => {
+          // device lost mid-frame: the lost-handler reports it; nothing to adapt
+        });
+    }
   }
 
   dispose(): void {

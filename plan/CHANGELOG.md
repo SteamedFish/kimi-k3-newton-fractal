@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-07-19 — Perf: software-adapter detection + adaptive DS iteration budget
+
+- fix(render): detect CPU-rasterized WebGPU adapters (SwiftShader/llvmpipe via
+  GPUAdapter.info) and disable deep zoom there with an explanatory boot toast —
+  the DS shader costs 10-20x f32 and CPU rasterization made deep zoom seconds-
+  per-frame (user report: high CPU, ~zero GPU usage). f32 pipeline unaffected.
+- feat(render): adaptive DS iteration budget — every DS frame's true GPU time
+  (onSubmittedWorkDone) drives an EMA; >250 ms halves the cap (min 32), <90 ms
+  raises it back (max 256). Near-Julia wandering views now degrade to more
+  black pixels instead of freezing, on any GPU.
+- `window.__nf` gains `adapter` and `dsIterCap` for field diagnostics.
+- READMEs: hardware-acceleration requirement + Chrome/Vulkan flag hint.
+
 ## 2026-07-19 — Deep zoom T5: browser E2E + TDR guard, feature complete
 
 - fix(render): DS pipeline caps maxIter at 256 (`DS_MAX_ITER`) — 1024 uncapped

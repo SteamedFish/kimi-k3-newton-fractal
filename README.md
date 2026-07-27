@@ -53,7 +53,11 @@ npm run build      # type-check + production build into dist/
 npm run preview    # preview the production build
 ```
 
-Requires a WebGPU-capable browser (recent Chrome / Edge recommended).
+Requires a WebGPU-capable browser (recent Chrome / Edge recommended) **with GPU hardware
+acceleration**. If Chrome rasterizes WebGPU on the CPU (SwiftShader — common on Linux
+without Vulkan, or with GPU blocklisted), rendering still works but deep zoom is disabled;
+enable *Vulkan* / *WebGPU* in `chrome://flags` (or unblock GPU acceleration) and reload.
+The app detects this and tells you on startup.
 
 ## Expression syntax
 
