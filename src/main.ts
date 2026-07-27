@@ -1,4 +1,4 @@
-import { compileJS, emitWGSL, parseExpression } from './parser/index';
+import { compileJS, dsCompatible, emitWGSL, emitWGSLDS, parseExpression } from './parser/index';
 import type { CompiledFn, ParseSuccess } from './parser/index';
 import { NewtonRenderer } from './render/gpu';
 import { PALETTES, getPalette } from './render/palettes';
@@ -88,6 +88,34 @@ function assignSlots(found: Array<[number, number]>): void {
 let rootsTimer = 0;
 let applySeq = 0;
 
+/* ---------- 深缩放（double-single）模式 ---------- */
+
+// Hysteresis band (docs/research.md §5.4): enter DS below 1e-5*max(1,|c|),
+// exit above 3e-5*max(1,|c|) — the f32 pipeline degrades 1-2 orders before its
+// formal wall on basin boundaries, and the band prevents flip-flopping.
+const DEEP_ENTER_FACTOR = 1e-5;
+const DEEP_EXIT_FACTOR = 3e-5;
+let deepMode = false;
+let dsReady = false;
+let deepToastShown = false;
+
+function deepActive(): boolean {
+  return deepMode && dsReady;
+}
+
+function updateDeepMode(): void {
+  const threshold = Math.max(1, Math.hypot(view.cx, view.cy));
+  if (!deepMode && view.scale < DEEP_ENTER_FACTOR * threshold) {
+    deepMode = true;
+  } else if (deepMode && view.scale > DEEP_EXIT_FACTOR * threshold) {
+    deepMode = false;
+  }
+  if (deepActive() && !deepToastShown) {
+    deepToastShown = true;
+    toast('已进入深缩放模式：double-single 高精度渲染，可缩放至约 1e-14', 'info');
+  }
+}
+
 /* ---------- Toast ---------- */
 
 type ToastType = 'info' | 'warn' | 'error';
@@ -134,7 +162,7 @@ function noteFrame(interaction: boolean): void {
 
 function renderFrame(maxIter: number, interaction = false): void {
   if (!renderer || !currentParse) return;
-  renderer.render({ view, maxIter, consts: constValues, roots: flatRoots });
+  renderer.render({ view, maxIter, consts: constValues, roots: flatRoots, deep: deepActive() });
   noteFrame(interaction);
   redrawOverlay();
 }
@@ -152,6 +180,7 @@ function scheduleRootsRecompute(delay: number): void {
 }
 
 function onViewChanged(interaction: boolean): void {
+  updateDeepMode();
   requestRender(interaction);
   scheduleRootsRecompute(VIEW_ROOTS_DELAY);
 }
@@ -330,7 +359,24 @@ async function applyExpression(): Promise<void> {
   if (renderer) {
     await renderer.setExpression(emitWGSL(result.ast), emitWGSL(result.derivative));
     if (seq !== applySeq) return;
+    const compatA = dsCompatible(result.ast);
+    const compat = compatA.ok ? dsCompatible(result.derivative) : compatA;
+    dsReady = false;
+    deepToastShown = false;
+    if (compat.ok) {
+      dsReady = await renderer.setExpressionDS(
+        emitWGSLDS(result.ast),
+        emitWGSLDS(result.derivative),
+      );
+      if (seq !== applySeq) return;
+      if (!dsReady) {
+        toast('深缩放管线编译失败，缩放下限保持 1e-7', 'warn');
+      }
+    } else {
+      toast(`该表达式暂不支持深缩放：${compat.reason}`, 'warn');
+    }
   }
+  updateDeepMode();
   roots = [];
   rootSlots = [];
   activeSlots = [];
@@ -375,6 +421,7 @@ function wireEvents(): void {
         rect.width,
         rect.height,
         factor,
+        deepActive(),
       );
       onViewChanged(true);
     },
@@ -416,7 +463,7 @@ function wireEvents(): void {
   const zoomFromCenter = (factor: number): void => {
     if (!renderer || !currentParse) return;
     const rect = gpuCanvas.getBoundingClientRect();
-    view = zoomAt(view, rect.width / 2, rect.height / 2, rect.width, rect.height, factor);
+    view = zoomAt(view, rect.width / 2, rect.height / 2, rect.width, rect.height, factor, deepActive());
     onViewChanged(true);
   };
   zoomInBtn.addEventListener('click', () => zoomFromCenter(0.5));

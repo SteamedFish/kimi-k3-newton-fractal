@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom T4: DS pipeline wired with hysteresis auto-switch
+
+- feat(render): gpu.ts gains the double-single pipeline — second uniform
+  buffer (336 B: center/scale hi-lo pairs, 16 slider consts as DS reals, 8 DS
+  roots + palette slots), per-palette DS bind groups, `setExpressionDS` with
+  boolean failure result, `render` branches on FrameParams.deep.
+- feat(view): clampScale/zoomAt accept a deep flag — zoom floor relaxes from
+  1e-7 to 1e-14·max(1,|c|) when the DS pipeline is active.
+- feat(main): hysteresis auto-switch (enter DS below 1e-5·max(1,|c|), exit
+  above 3e-5) with a one-time 深缩放模式 toast; expressions failing
+  dsCompatible (ln/log, non-integer powers) toast once and keep the 1e-7
+  floor on the f32 pipeline.
+- Build green (tsc + vite), 29 parser + 14 DS tests green.
+
 ## 2026-07-19 — Deep zoom T3: parser DS emission (emitWGSLDS + dsCompatible)
 
 - feat(parser): `emitWGSLDS` — double-single WGSL emission (f64→hi/lo vec4

@@ -15,8 +15,14 @@ export interface ViewState {
 export const MIN_SCALE = 1e-7;
 export const MAX_SCALE = 1e6;
 
-export function clampScale(s: number): number {
-  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+// Deep-zoom (double-single pipeline) floor: DS resolves ~14 decimal digits;
+// below ~1e-14*max(1,|c|) the shader renders deterministic noise, not
+// structure (docs/research.md §5.4) — never go lower.
+export const DEEP_MIN_SCALE_FACTOR = 1e-14;
+
+export function clampScale(s: number, deep = false, cMag = 1): number {
+  const min = deep ? DEEP_MIN_SCALE_FACTOR * Math.max(1, cMag) : MIN_SCALE;
+  return Math.min(MAX_SCALE, Math.max(min, s));
 }
 
 export function defaultView(cssWidth: number, cssHeight: number): ViewState {
@@ -60,9 +66,10 @@ export function zoomAt(
   cssWidth: number,
   cssHeight: number,
   factor: number,
+  deep = false,
 ): ViewState {
   const [zx, zy] = screenToComplex(view, px, py, cssWidth, cssHeight);
-  const scale = clampScale(view.scale * factor);
+  const scale = clampScale(view.scale * factor, deep, Math.hypot(zx, zy));
   return {
     cx: zx - (px - cssWidth / 2) * scale,
     cy: zy - (cssHeight / 2 - py) * scale,
