@@ -43,11 +43,13 @@
 
 ## Backlog / ideas
 
-- [ ] Deep zoom 方案 B（主线）：仿射坐标帧渲染 —— w=(z−c)/s，仿射代入沿表达式树
-      符号化下推，CPU f64 计算展开常数，尾数+指数分离传 uniform；盆地着色改回
-      CPU 根表最近根匹配。设计细节见 docs/research.md §5
-- [ ] Deep zoom 方案 A（中间里程碑 / 方案 B 回退）：全流程 double-single 迭代
-      （dsAdd/dsMul 贯穿表达式求值与牛顿步），深度 ~1e-14·|center|
+- [ ] Deep zoom v1（主线）：方案 A —— z 帧全流程 double-single 迭代（DS 复数库
+      + Cody-Waite/Taylor DS 超越函数 + hi/lo 常数与根表传输 + 1e-12 容差 +
+      1e-5/3e-5·max(1,|c|) 迟滞自动切换，DS 模式下缩放下限放宽到 ~1e-14·max(1,|c|)）。
+      ln/非整数幂 v1 不支持（回退 f32 + 提示）。设计细节见 docs/research.md §5
+- [ ] Deep zoom 方案 B（搁置）：仿射坐标帧 —— 数值复审（2026-07-19）证明 B-f32 对
+      边界缩放零收益、近根深度仅 ~1e-16（f64 常数求值墙），B+DS 相对 A 净收益
+      只剩近根两个数量级，成本/收益不成立。复审分析见 docs/research.md §5.3
 - [ ] High-resolution PNG export (tiled rendering)
 - [ ] Halley / Householder iteration methods
 - [ ] Root dragging to edit polynomial coefficients

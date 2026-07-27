@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom: numerical review reverses course (A-first, B shelved)
+
+- docs(research): §5 revised after rigorous numerical review of the affine-frame
+  proposal. Corrections: (1) B-f32 gives ZERO boundary-zoom gain — adjacent-pixel
+  Newton landing points sit at |w|~1/s where f32 ulp ≈ 6e-8/s, the same 1e-7 wall;
+  (2) near-root depth is ~1e-16 (f64 CPU constant evaluation floor), not ~1e-38;
+  the ~1e-300 estimate was flatly wrong (requires arbitrary precision, excluded);
+  (3) B+DS's residual advantage over plain DS z-frame iteration (A) is only two
+  orders of magnitude near roots — visually dull targets — not worth the
+  substitution engine. NEW v1 plan: proposal A (full double-single iteration in
+  z-frame), depth ~1e-14·|c| everywhere. Implementation requirements recorded in
+  §5.4: hi/lo transport for all constants+roots, DS-mode tolerances 1e-12,
+  hysteresis auto-switch at 1e-5/3e-5·max(1,|c|), Dekker-split TwoProd (JS test
+  parity), Cody-Waite+Taylor DS transcendentals (WGSL f32 sin/exp insufficient),
+  ln/non-integer-pow deferred to f32 fallback.
+- plan(TODO): backlog reordered — proposal A is now the v1 main line; proposal B
+  shelved with the review rationale.
+
 ## 2026-07-19 — Deep zoom design: affine-frame proposal (docs only)
 
 - docs(research): added §5 深缩放精度分析与方案设计. Conclusion of the
