@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-07-19 — Fix: tree-shake WGSL DS library (real-GPU speckle)
+
+- fix(render): DS-WGSL library split into chunks (core + exp + trig + hyp +
+  sqrt + complex wrappers) and assembled on demand via `buildDSLib(code)`
+  that scans the emitted expression for the operators it actually uses. The
+  DS fragment shader previously injected the full ~200-line library
+  unconditionally (even polynomial expressions got all the Taylor
+  recurrences); a real GPU driver (RADV/RDNA3 user report) scattered
+  per-pixel failures at deep zoom. Smaller shaders compile faster and
+  shrink the miscompile surface — a principled robustness improvement even
+  if the user's report has another cause.
+- docs(research): §5.5 gains the tree-shake entry alongside the fma
+  postmortem.
+
 ## 2026-07-19 — Fix: fma-based TwoProd (real-GPU DS corruption)
 
 - fix(render): WGSL TwoProd switched from Dekker split to explicit

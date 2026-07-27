@@ -1,4 +1,4 @@
-import { DS_WGSL_LIB } from './ds-wgsl';
+import { buildDSLib } from './ds-wgsl';
 
 /**
  * Builds the complete WGSL module for the Newton fractal render pass.
@@ -215,8 +215,9 @@ fn fsMain(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
  * zoom depth.
  */
 export function buildShaderDS(fExprDS: string, dfExprDS: string): string {
+  const body = `${fExprDS}\n${dfExprDS}`;
   return /* wgsl */ `
-${DS_WGSL_LIB}
+${buildDSLib(body)}
 
 struct UDS {
   center: vec4<f32>,          // cxHi, cxLo, cyHi, cyLo

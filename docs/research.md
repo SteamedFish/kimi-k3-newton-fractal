@@ -317,3 +317,14 @@ expm1 形式避免 1e-7 边界抵消；w_root 超窗口时剔除并保留哈希�
 - **软件适配器处置**：GPUAdapter.info 检出 SwiftShader/llvmpipe 时禁用深缩放
   并提示启用硬件加速；`?forceDS=1` 供无头 E2E 绕过。DS 迭代预算按
   onSubmittedWorkDone 实测帧耗时在 32..256 间自适应。
+- **DS 库按需装配（实机 RADV/RDNA3 反馈后续）**：用户硬件上 ~3e-6 DS 缩放仍
+  见散点斑驳（f32 精度足够的位置也有错误 → 非精度退化，是后端编译错误）。
+  本地 f32-精确模拟器（Math.fround 逐指令模拟 WGSL DS）与 f64 Newton 在
+  全部 20 个采样像素完全一致 → 算法本身稳定；进一步定位锁定"完整 DS 模块
+  注入"的过度编译面为最大嫌疑人——DS_WGSL_LIB 此前无脑注入 ~204 行（包括
+  z³-1 完全用不到的 dsExp/dsSinCos/dsSinhCosh/dscSqrt 的大段 Taylor 展开），
+  即使驱动正确编译，未引用代码的存在增大了寄存器分配/调度 bug 的触发概率。
+  重构为分块 + buildDSLib(code) 按生成代码实际引用装配：多项式仅装入
+  CORE 块（~5 KB 着色器 vs 此前 ~15 KB），编译更快、误编译面更小。
+  若用户复测仍斑驳 → 退化到 debug 着色器可视化（停因/迭代次数/z0 重构
+  按色通道编码）做下一轮二分。
