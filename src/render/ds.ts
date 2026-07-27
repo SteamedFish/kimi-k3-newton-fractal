@@ -112,19 +112,20 @@ export const DS_LN2_LO2 = f(0.6931471805599453 - 0.693359375 - DS_LN2_LO);
 export const DS_PIO2_HI = 1.57080078125;
 export const DS_PIO2_LO = f(1.5707963267948966 - 1.57080078125);
 export const DS_PIO2_LO2 = f(1.5707963267948966 - 1.57080078125 - DS_PIO2_LO);
-const DS_INV_LN2 = f(1.4426950408889634);
-const DS_2_OVER_PI = f(0.6366197723675814);
+export const DS_INV_LN2 = f(1.4426950408889634);
+export const DS_2_OVER_PI = f(0.6366197723675814);
 
-/** Taylor coefficient tables as DS pairs (1/n is not f32-exact for most n). */
-const EXP_INV: DS[] = []; // 1/n, n = 1..14
+/** Taylor coefficient tables as DS pairs (1/n is not f32-exact for most n).
+ *  Exported for ds-wgsl.ts, which unrolls the same recurrences into WGSL. */
+export const EXP_INV: DS[] = []; // 1/n, n = 1..14
 for (let n = 1; n <= 14; n++) EXP_INV.push(splitF64(1 / n));
-const SIN_NEG: DS[] = []; // -1/((2n)(2n+1)), n = 1..8
+export const SIN_NEG: DS[] = []; // -1/((2n)(2n+1)), n = 1..8
 for (let n = 1; n <= 8; n++) SIN_NEG.push(splitF64(-1 / (2 * n * (2 * n + 1))));
-const COS_NEG: DS[] = []; // -1/((2n-1)(2n)), n = 1..8
+export const COS_NEG: DS[] = []; // -1/((2n-1)(2n)), n = 1..8
 for (let n = 1; n <= 8; n++) COS_NEG.push(splitF64(-1 / (2 * n * (2 * n - 1))));
-const SINH_POS: DS[] = []; // 1/((2n)(2n+1)), n = 1..7
+export const SINH_POS: DS[] = []; // 1/((2n)(2n+1)), n = 1..7
 for (let n = 1; n <= 7; n++) SINH_POS.push(splitF64(1 / (2 * n * (2 * n + 1))));
-const COSH_POS: DS[] = []; // 1/((2n-1)(2n)), n = 1..7
+export const COSH_POS: DS[] = []; // 1/((2n-1)(2n)), n = 1..7
 for (let n = 1; n <= 7; n++) COSH_POS.push(splitF64(1 / (2 * n * (2 * n - 1))));
 
 /* ---------------- scalar transcendentals ---------------- */

@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom T2: WGSL DS library + DS shader template
+
+- feat(render): new `src/render/ds-wgsl.ts` — WGSL double-single library as a
+  1:1 transliteration of ds.ts (Dekker TwoProd, 3-limb Cody-Waite constants,
+  Taylor recurrences unrolled at codegen time from the same JS tables, so the
+  shader and the Node-tested reference share one source of truth).
+  `src/render/shader.ts` gains `buildShaderDS`: vec4 DS iteration state,
+  TwoSum'd center+offset reconstruction (removes the (hi+off) absorption wall),
+  DS uniforms (center/scale hi-lo pairs, 16 slider consts as DS reals, 8 DS
+  roots + palette-slot array), 1e-12 convergence/relative-step tolerances,
+  f32-reconstruct root matching, lo-limb hash fallback for untracked roots.
+  Not yet wired to a pipeline (T3 parser emission, T4 renderer/switching).
+
 ## 2026-07-19 — Deep zoom T1: double-single arithmetic core (reference + tests)
 
 - feat(render): new `src/render/ds.ts` — full double-single (two-float32)
