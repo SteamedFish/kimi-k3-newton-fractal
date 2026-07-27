@@ -502,6 +502,10 @@ function diffPow(base: ASTNode, exp: ASTNode, dbase: ASTNode): ASTNode {
 }
 
 function diffCall(n: CallNode): ASTNode {
+  if (n.fn === 'i') {
+    // Zero-arg internal constant: args[0] does not exist.
+    return numNode(0);
+  }
   const u = n.args[0];
   const du = diff(u);
   switch (n.fn) {
@@ -628,6 +632,146 @@ export function emitWGSL(node: ASTNode): string {
         return `${helper}(${emitWGSL(node.args[0])})`;
       }
       throw new Error(`emitWGSL: unknown function '${fn}'`);
+    }
+  }
+}
+
+/* ---------------- DS (double-single) WGSL emission -------------------- */
+
+/**
+ * DS-pipeline compatibility. v1 covers the full operator set, integer powers
+ * with |n| <= 8 (unrolled dscm chains, same rule as the f32 emitter), and
+ * sin/cos/tan/exp/sqrt/sinh/cosh/tanh. ln/log and general cpow need a DS
+ * complex logarithm (DS atan2) — out of v1 scope, so those expressions stay
+ * on the f32 pipeline with the 1e-7 zoom floor.
+ */
+export type DSCompat = { ok: true } | { ok: false; reason: string };
+
+const DS_POWER_REASON = 'DS 深缩放暂不支持非整数幂或 |n|>8 的幂次';
+
+export function dsCompatible(node: ASTNode): DSCompat {
+  switch (node.kind) {
+    case 'num':
+    case 'var':
+    case 'const':
+      return { ok: true };
+    case 'unary':
+      return dsCompatible(node.arg);
+    case 'binary': {
+      if (node.op === '^') {
+        const e = node.right;
+        if (!(e.kind === 'num' && Number.isInteger(e.value) && Math.abs(e.value) <= 8)) {
+          return { ok: false, reason: DS_POWER_REASON };
+        }
+      }
+      const l = dsCompatible(node.left);
+      return l.ok ? dsCompatible(node.right) : l;
+    }
+    case 'call': {
+      if (node.fn === 'ln' || node.fn === 'log') {
+        return { ok: false, reason: 'DS 深缩放暂不支持 ln/log（需要 DS 复对数）' };
+      }
+      if (node.fn === 'pow') {
+        const e = node.args[1];
+        if (!(e.kind === 'num' && Number.isInteger(e.value) && Math.abs(e.value) <= 8)) {
+          return { ok: false, reason: DS_POWER_REASON };
+        }
+      }
+      for (const a of node.args) {
+        const c = dsCompatible(a);
+        if (!c.ok) return c;
+      }
+      return { ok: true };
+    }
+  }
+}
+
+/** Numeric literal as a DS real: f64 value split into the f32 transport pair. */
+function fmtPairF32(v: number): string {
+  const hi = Math.fround(v);
+  const lo = Math.fround(v - hi);
+  return `${fmtF32(hi)}, ${fmtF32(lo)}`;
+}
+
+function emitPowDS(base: ASTNode, exp: ASTNode): string {
+  if (exp.kind === 'num' && Number.isInteger(exp.value) && Math.abs(exp.value) <= 8) {
+    const n = exp.value;
+    if (n === 0) {
+      return 'vec4<f32>(1.0, 0.0, 0.0, 0.0)';
+    }
+    const chain = (k: number): string =>
+      k === 1 ? emitWGSLDS(base) : `dscm(${emitWGSLDS(base)}, ${chain(k - 1)})`;
+    if (n > 0) {
+      return chain(n);
+    }
+    return `dscDiv(vec4<f32>(1.0, 0.0, 0.0, 0.0), ${chain(-n)})`;
+  }
+  throw new Error(`emitWGSLDS: ${DS_POWER_REASON}`);
+}
+
+const DS_CALLS: Record<string, string> = {
+  sin: 'dscSin', cos: 'dscCos', exp: 'dscExp', sqrt: 'dscSqrt',
+  sinh: 'dscSinh', cosh: 'dscCosh',
+};
+
+/**
+ * Emit a WGSL `vec4<f32>` (reHi, reLo, imHi, imLo) DS expression for the given
+ * AST — the double-single counterpart of emitWGSL, consumed by
+ * render/shader.ts buildShaderDS. Conventions:
+ *  - the complex variable is local `z: vec4<f32>`
+ *  - numeric literal -> `vec4<f32>(hi, lo, 0.0, 0.0)` (f64 split, exact to DS)
+ *  - slider constant i -> DS real at u.consts[i>>1], .xy when i even, .zw odd
+ *  - complex helpers: dscAdd dscSub dscm dscDiv dscNeg dscExp dscSin dscCos
+ *    dscSqrt dscSinh dscCosh; tan/tanh emit dscDiv of the sin/cos pair
+ * Callers MUST gate on dsCompatible first; unsupported nodes throw here.
+ */
+export function emitWGSLDS(node: ASTNode): string {
+  switch (node.kind) {
+    case 'num':
+      return `vec4<f32>(${fmtPairF32(node.value)}, 0.0, 0.0)`;
+    case 'var':
+      return 'z';
+    case 'const': {
+      const slot = node.index >> 1;
+      const hi = (node.index & 1) === 0 ? 'x' : 'z';
+      const lo = (node.index & 1) === 0 ? 'y' : 'w';
+      return `vec4<f32>(u.consts[${slot}].${hi}, u.consts[${slot}].${lo}, 0.0, 0.0)`;
+    }
+    case 'unary':
+      return node.op === '-' ? `dscNeg(${emitWGSLDS(node.arg)})` : emitWGSLDS(node.arg);
+    case 'binary':
+      switch (node.op) {
+        case '+':
+          return `dscAdd(${emitWGSLDS(node.left)}, ${emitWGSLDS(node.right)})`;
+        case '-':
+          return `dscSub(${emitWGSLDS(node.left)}, ${emitWGSLDS(node.right)})`;
+        case '*':
+          return `dscm(${emitWGSLDS(node.left)}, ${emitWGSLDS(node.right)})`;
+        case '/':
+          return `dscDiv(${emitWGSLDS(node.left)}, ${emitWGSLDS(node.right)})`;
+        case '^':
+          return emitPowDS(node.left, node.right);
+      }
+      break;
+    case 'call': {
+      const fn = node.fn;
+      if (fn === 'i') {
+        return 'vec4<f32>(0.0, 0.0, 1.0, 0.0)';
+      }
+      if (fn === 'pow') {
+        return emitPowDS(node.args[0], node.args[1]);
+      }
+      if (fn === 'tan') {
+        return `dscDiv(dscSin(${emitWGSLDS(node.args[0])}), dscCos(${emitWGSLDS(node.args[0])}))`;
+      }
+      if (fn === 'tanh') {
+        return `dscDiv(dscSinh(${emitWGSLDS(node.args[0])}), dscCosh(${emitWGSLDS(node.args[0])}))`;
+      }
+      const helper = DS_CALLS[fn];
+      if (helper !== undefined) {
+        return `${helper}(${emitWGSLDS(node.args[0])})`;
+      }
+      throw new Error(`emitWGSLDS: 不支持的函数 '${fn}'（ln/log 暂无 DS 版本）`);
     }
   }
 }

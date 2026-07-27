@@ -2,7 +2,8 @@
 // Imports the TypeScript module directly — Node >= 22.18 strips types at load
 // time (src/parser/ uses erasable syntax only).
 
-import { parseExpression, emitWGSL, compileJS } from '../src/parser/index.ts';
+import { parseExpression, emitWGSL, emitWGSLDS, dsCompatible, compileJS } from '../src/parser/index.ts';
+import { splitF64 } from '../src/render/ds.ts';
 
 let passed = 0;
 const failures = [];
@@ -165,6 +166,130 @@ test('"sin(z)*z" 导数与有限差分一致 (rel err < 1e-5)', () => {
   const absErr = Math.hypot(dRe, dIm);
   const relErr = absErr / Math.max(1, Math.hypot(numeric[0], numeric[1]));
   assert(relErr < 1e-5, `相对误差 ${relErr}，exact=${exact} numeric=${numeric}`);
+});
+
+/* ---------- DS (double-single) 深缩放发射 ---------- */
+
+// 19. dsCompatible：常规表达式全部支持
+test('dsCompatible("sin(z)*z^3 - a") 支持', () => {
+  const c = dsCompatible(mustParse('sin(z)*z^3 - a').ast);
+  assert(c.ok, `应支持，实际拒绝：${JSON.stringify(c)}`);
+});
+
+// 20. dsCompatible 拒绝 ln/log
+test('dsCompatible 拒绝 ln(z)', () => {
+  const c = dsCompatible(mustParse('ln(z)').ast);
+  assert(!c.ok && /ln|log/.test(c.reason), `应拒绝 ln 并说明：${JSON.stringify(c)}`);
+  const c2 = dsCompatible(mustParse('z + log(z)').ast);
+  assert(!c2.ok, '嵌套 log 也应拒绝');
+});
+
+// 21. dsCompatible 幂次规则：整数 |n|<=8 支持，其余拒绝
+test('dsCompatible 幂次规则（z^8/z^-3 支持，z^9/z^2.5 拒绝）', () => {
+  assert(dsCompatible(mustParse('z^8').ast).ok, 'z^8 应支持');
+  assert(dsCompatible(mustParse('z^-3').ast).ok, 'z^-3 应支持');
+  assert(!dsCompatible(mustParse('z^9').ast).ok, 'z^9 应拒绝');
+  assert(!dsCompatible(mustParse('z^2.5').ast).ok, 'z^2.5 应拒绝');
+  assert(!dsCompatible(mustParse('pow(z, 0.5)').ast).ok, 'pow(z,0.5) 应拒绝');
+});
+
+// 22. emitWGSLDS：变量为 z，数字常量拆成 hi/lo 对
+test('emitWGSLDS：变量为 z，数字拆成 hi/lo 对', () => {
+  const w = emitWGSLDS(mustParse('z + 0.1').ast);
+  assert(w.startsWith('dscAdd(z, vec4<f32>('), `应含 dscAdd(z, …)：${w}`);
+  const [hi, lo] = splitF64(0.1);
+  const f32 = (v) => {
+    const s = v.toPrecision(9);
+    return s.includes('.') || s.includes('e') || s.includes('E') || s.includes('n') ? s : `${s}.0`;
+  };
+  assert(
+    w.includes(`vec4<f32>(${f32(hi)}, ${f32(lo)}, 0.0, 0.0)`),
+    `0.1 应拆成 (${f32(hi)}, ${f32(lo)})：${w}`,
+  );
+});
+
+// 23. emitWGSLDS("z^3") 为三层 dscm 链
+test('emitWGSLDS("z^3") 为三层 dscm 链', () => {
+  const w = emitWGSLDS(mustParse('z^3').ast);
+  assert(w === 'dscm(z, dscm(z, z))', `实际：${w}`);
+});
+
+// 24. emitWGSLDS("z^-2") 为 dscDiv(1, 链)
+test('emitWGSLDS("z^-2") 为 dscDiv(1, 链)', () => {
+  const w = emitWGSLDS(mustParse('z^-2').ast);
+  assert(w === 'dscDiv(vec4<f32>(1.0, 0.0, 0.0, 0.0), dscm(z, z))', `实际：${w}`);
+});
+
+// 25. emitWGSLDS 滑块常量按 DS 实数打包（每 vec4 两个）
+test('emitWGSLDS 常量打包进 u.consts（.xy / .zw 槽位）', () => {
+  const w0 = emitWGSLDS(mustParse('a*z').ast);
+  assert(
+    w0.includes('vec4<f32>(u.consts[0].x, u.consts[0].y, 0.0, 0.0)'),
+    `a 应在 [0].xy：${w0}`,
+  );
+  const w1 = emitWGSLDS(mustParse('b*z + a').ast);
+  assert(
+    w1.includes('vec4<f32>(u.consts[0].x, u.consts[0].y, 0.0, 0.0)'),
+    `b 应在 [0].xy：${w1}`,
+  );
+  assert(
+    w1.includes('vec4<f32>(u.consts[0].z, u.consts[0].w, 0.0, 0.0)'),
+    `a 应在 [0].zw：${w1}`,
+  );
+  const w2 = emitWGSLDS(mustParse('a+b+c+z').ast);
+  assert(
+    w2.includes('vec4<f32>(u.consts[1].x, u.consts[1].y, 0.0, 0.0)'),
+    `c 应在 [1].xy：${w2}`,
+  );
+});
+
+// 26. emitWGSLDS 函数映射
+test('emitWGSLDS 函数映射（sin/cos/tan/exp/sqrt/sinh/cosh/tanh/i）', () => {
+  assert(emitWGSLDS(mustParse('sin(z)').ast) === 'dscSin(z)', 'sin');
+  assert(emitWGSLDS(mustParse('cos(z)').ast) === 'dscCos(z)', 'cos');
+  assert(emitWGSLDS(mustParse('tan(z)').ast) === 'dscDiv(dscSin(z), dscCos(z))', 'tan');
+  assert(emitWGSLDS(mustParse('exp(z)').ast) === 'dscExp(z)', 'exp');
+  assert(emitWGSLDS(mustParse('sqrt(z)').ast) === 'dscSqrt(z)', 'sqrt');
+  assert(emitWGSLDS(mustParse('sinh(z)').ast) === 'dscSinh(z)', 'sinh');
+  assert(emitWGSLDS(mustParse('cosh(z)').ast) === 'dscCosh(z)', 'cosh');
+  assert(emitWGSLDS(mustParse('tanh(z)').ast) === 'dscDiv(dscSinh(z), dscCosh(z))', 'tanh');
+  assert(
+    emitWGSLDS(mustParse('i*z').ast).includes('vec4<f32>(0.0, 0.0, 1.0, 0.0)'),
+    'i 应为 (0,0,1,0)',
+  );
+});
+
+// 27. emitWGSLDS 对不兼容结点抛错（调用前应先经 dsCompatible 拦截）
+test('emitWGSLDS 对 ln/非整数幂抛错', () => {
+  let threw = false;
+  try {
+    emitWGSLDS(mustParse('ln(z)').ast);
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'ln 应抛错');
+  threw = false;
+  try {
+    emitWGSLDS(mustParse('z^2.5').ast);
+  } catch {
+    threw = true;
+  }
+  assert(threw, 'z^2.5 应抛错');
+});
+
+// 28. emitWGSLDS 可发射符号导数
+test('emitWGSLDS 可发射导数（sin(z)*z^3 - a）', () => {
+  const r = mustParse('sin(z)*z^3 - a');
+  assert(dsCompatible(r.derivative).ok, '导数应兼容');
+  const w = emitWGSLDS(r.derivative);
+  assert(w.includes('dscCos(z)') && w.includes('dscm'), `导数发射异常：${w}`);
+});
+
+// 8b. i 常数（零参数内部结点）回归：diff 曾对其 args[0] 崩溃
+test('"i*z" 解析、求导与求值（i 回归）', () => {
+  const r = mustParse('i*z');
+  cclose(compileJS(r.ast)([2, 0], []), 0, 2, 1e-9, 'f(2)');
+  cclose(compileJS(r.derivative)([2, 0], []), 0, 1, 1e-9, "f'(2)");
 });
 
 console.log(`\n共 ${passed + failures.length} 项测试：${passed} 通过，${failures.length} 失败`);

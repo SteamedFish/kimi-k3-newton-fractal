@@ -1,5 +1,17 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom T3: parser DS emission (emitWGSLDS + dsCompatible)
+
+- feat(parser): `emitWGSLDS` — double-single WGSL emission (f64→hi/lo vec4
+  literals, dscm power chains for integer |n| ≤ 8, dsc* transcendental mapping,
+  slider consts packed as DS reals two per vec4) and `dsCompatible` — the v1
+  gate rejecting ln/log and non-integer or |n|>8 powers (those expressions
+  stay on the f32 pipeline with the 1e-7 floor).
+- fix(parser): pre-existing crash — differentiating ANY expression containing
+  the imaginary unit `i` threw TypeError (diffCall eagerly evaluated args[0]
+  on the zero-arg internal node). Regression test added.
+- test: scripts/test-parser.mjs gains 11 tests (29 total), all green.
+
 ## 2026-07-19 — Deep zoom T2: WGSL DS library + DS shader template
 
 - feat(render): new `src/render/ds-wgsl.ts` — WGSL double-single library as a
