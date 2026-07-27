@@ -1,9 +1,14 @@
 /**
- * WGSL double-single (DS) library — 1:1 transliteration of ds.ts, which is the
+ * WGSL double-single (DS) library — transliteration of ds.ts, which is the
  * executable specification (Node tests validate these algorithms against f64;
- * scalar f32 ops round natively, TwoProd uses the Dekker split, so WGSL and JS
- * are bit-identical by construction). Taylor recurrences are unrolled here from
+ * scalar f32 ops round natively). Taylor recurrences are unrolled here from
  * the SAME coefficient tables ds.ts uses — no second source of truth.
+ *
+ * TwoProd uses explicit fma() rather than ds.ts's Dekker split: GPU drivers
+ * freely contract `a*b ± c` into a fused multiply-add (single rounding), which
+ * silently destroys the Dekker error term (observed: correct on SwiftShader,
+ * garbage on a real Vulkan GPU). Explicit fma is exact on every backend; the
+ * algorithms are otherwise identical and diverge from JS only in the last ulp.
  *
  * DS number: vec2<f32> (hi, lo). Complex DS: vec4<f32> (reHi, reLo, imHi, imLo).
  */
@@ -63,17 +68,9 @@ fn fastTwoSum(a: f32, b: f32) -> vec2<f32> {
   let s = a + b;
   return vec2<f32>(s, b - (s - a));
 }
-fn dekkerSplit(a: f32) -> vec2<f32> {
-  let c = a * 4097.0;
-  let hi = c - (c - a);
-  return vec2<f32>(hi, a - hi);
-}
 fn twoProd(a: f32, b: f32) -> vec2<f32> {
   let p = a * b;
-  let ah = dekkerSplit(a);
-  let bh = dekkerSplit(b);
-  let err = ((((ah.x * bh.x) - p) + (ah.x * bh.y)) + (ah.y * bh.x)) + (ah.y * bh.y);
-  return vec2<f32>(p, err);
+  return vec2<f32>(p, fma(a, b, -p));
 }
 fn dsAdd(a: vec2<f32>, b: vec2<f32>) -> vec2<f32> {
   let se = twoSum(a.x, b.x);

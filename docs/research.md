@@ -284,9 +284,12 @@ expm1 形式避免 1e-7 边界抵消；w_root 超窗口时剔除并保留哈希�
    （边界轨迹的混沌拉伸使退化提前出现，需留 1-2 个数量级余量；迟滞带避免
    阈值附近反复横跳）。DS 模式下 MIN_SCALE 放宽到 ~1e-14·max(1,|c|)，
    **不要放得更低**——低于 DS 墙渲染的是确定性噪声，伪装成分形结构比硬停止更糟。
-4. **TwoProd 用 Dekker 分裂**而非 fma（JS 参考实现无法复现 fma，保持 WGSL 与
-   Node 测试逐指令一致）；WGSL/Dawn 可能 FTZ 次正规数——DS 扩展的是尾数而非
-   指数范围，不受影响。
+4. **TwoProd 在 GPU 上用显式 fma**（2026-07-19 实机复审修订：原决策"WGSL 用
+   Dekker 分裂保持与 JS 逐指令一致"在真实 GPU 上不成立——驱动会把 Dekker 的
+   `a*b ± c` 融合成 fma，误差项被静默摧毁：SwiftShader 正确、Vulkan GPU 出图
+   全错。WGSL 侧改为 `fma(a,b,-p)` 精确 TwoProd，所有后端语义确定；JS 参考
+   实现保留 Dekker（Node 无 fma），两者仅在末位 ulp 有差）；WGSL/Dawn 可能
+   FTZ 次正规数——DS 扩展的是尾数而非指数范围，不受影响。
 5. DS 超越函数清单：exp/sin/cos/sinh/cosh（Cody-Waite + Taylor）、tan/tanh
    （=sin/cos、sinh/cosh 之商）、sqrt（DS 牛顿细化）；**ln 与非整数幂 v1 不
    支持**（复对数需要 DS atan2，工作量不成比例），含这些结点的表达式在 DS
@@ -306,3 +309,11 @@ expm1 形式避免 1e-7 边界抵消；w_root 超窗口时剔除并保留哈希�
   256 上限把最坏帧耗时压回安全区；正常收敛像素的画面不受影响。
 - **E2E 环境备注**：无头 Chrome 走 SwiftShader（软件光栅化），比真实 GPU 慢
   ~100 倍——自动化测试应逐帧驱动并留出帧完成时间，避免连续派发整批缩放事件。
+- **fma 收缩坑（实机用户报告定位）**：误差自由变换（TwoSum/TwoProd）依赖每次
+  运算独立舍入；GPU 驱动的 mul+add→fma 融合是合法优化且 WGSL 无 NoContraction
+  装饰，Dekker 分裂在融合后 hi≡a、err≡0，DS 全部失效。症状特征：CPU 软渲正确、
+  硬件 GPU 仅深缩放错误（f32 管线无 EFT 不受影响）。修复：WGSL TwoProd 用显式
+  fma()（SwiftShader 端与 Dekker 时代渲染逐一比对一致）。
+- **软件适配器处置**：GPUAdapter.info 检出 SwiftShader/llvmpipe 时禁用深缩放
+  并提示启用硬件加速；`?forceDS=1` 供无头 E2E 绕过。DS 迭代预算按
+  onSubmittedWorkDone 实测帧耗时在 32..256 间自适应。

@@ -1,5 +1,19 @@
 # Changelog
 
+## 2026-07-19 — Fix: fma-based TwoProd (real-GPU DS corruption)
+
+- fix(render): WGSL TwoProd switched from Dekker split to explicit
+  `fma(a, b, -p)` — GPU drivers legally contract `a*b ± c` into a fused
+  multiply-add, which silently zeroed the Dekker error term and broke all DS
+  arithmetic on real hardware (user report: correct on SwiftShader, wrong
+  image on a Vulkan GPU at deep zoom). fma is exact on every backend; JS
+  reference keeps Dekker (Node has no fma). Verified: SwiftShader render at
+  6.9e-9 pixel-matches the Dekker-era reference (structure + pole disk).
+- feat(main): `?forceDS=1` query flag keeps the DS pipeline enabled on
+  software adapters so headless E2E can exercise deep zoom.
+- docs(research): §5.4 item 4 revised (Dekker decision reversed on GPU side),
+  §5.5 gains the fma-contraction postmortem.
+
 ## 2026-07-19 — Perf: software-adapter detection + adaptive DS iteration budget
 
 - fix(render): detect CPU-rasterized WebGPU adapters (SwiftShader/llvmpipe via

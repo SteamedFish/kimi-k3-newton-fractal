@@ -98,6 +98,9 @@ const DEEP_EXIT_FACTOR = 3e-5;
 let deepMode = false;
 let dsReady = false;
 let deepToastShown = false;
+// E2E escape hatch: ?forceDS=1 keeps the DS pipeline on software adapters so
+// headless (SwiftShader) test runs can exercise deep zoom.
+const forceDS = new URLSearchParams(window.location.search).has('forceDS');
 
 function deepActive(): boolean {
   return deepMode && dsReady;
@@ -383,7 +386,7 @@ async function applyExpression(): Promise<void> {
     const compat = compatA.ok ? dsCompatible(result.derivative) : compatA;
     dsReady = false;
     deepToastShown = false;
-    if (renderer.isSoftwareAdapter) {
+    if (renderer.isSoftwareAdapter && !forceDS) {
       // SwiftShader/llvmpipe rasterizes the DS shader on the CPU (10-20x f32
       // cost); deep zoom stays off, the boot toast explains how to enable it.
     } else if (compat.ok) {
