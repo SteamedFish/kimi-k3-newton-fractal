@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-07-19 — Deep zoom T1: double-single arithmetic core (reference + tests)
+
+- feat(render): new `src/render/ds.ts` — full double-single (two-float32)
+  arithmetic: TwoSum/FastTwoSum/Dekker TwoProd (no fma, JS–WGSL bit parity),
+  dsAdd/dsSub/dsMul/dsDiv, Cody-Waite + DS Taylor transcendentals
+  (dsExp/dsSinCos/dsSinhCosh, 3-limb constant splits after review caught the
+  2-limb residual ~1e-11·k), complex layer (dscm/dscDiv with max-scaling,
+  dscExp/dscSin/dscCos/dscSinh/dscCosh/dscSqrt via f32 seed + DS Newton).
+  Every op Math.fround-rounded so the file is the executable spec for the
+  upcoming WGSL DS library.
+- test: new `scripts/test-ds.mjs` (14 tests) — exactness of twoSum/twoProd,
+  DS ops vs f64 (≤1e-13), transcendentals vs f64 (≤1e-12, hybrid abs/rel at
+  function zeros), the f32-absorption recovery case, complex ops, sqrt
+  branch+square-back. All green; parser 18/18 and tsc --noEmit still clean.
+
 ## 2026-07-19 — Deep zoom: numerical review reverses course (A-first, B shelved)
 
 - docs(research): §5 revised after rigorous numerical review of the affine-frame
